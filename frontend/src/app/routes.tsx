@@ -1,3 +1,6 @@
+import { AuthPage } from "../features/auth/AuthPage";
+import { Protected, useAuth } from "../features/auth/session";
+import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import aiDetectionArtwork from "../assets/medusa-ai-detection.webp";
 import evidenceVaultArtwork from "../assets/medusa-evidence-vault.webp";
@@ -530,6 +533,20 @@ function ThemeButton({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) =
 }
 
 function AppShell() {
+  const auth = useAuth();
+  const [signOutError, setSignOutError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  async function signOut() {
+    setSigningOut(true);
+    setSignOutError("");
+    try {
+      await auth.logout();
+    } catch {
+      setSignOutError("Unable to sign out. Please try again.");
+    } finally {
+      setSigningOut(false);
+    }
+  }
   const { theme, setTheme, language, setLanguage } = usePreferences();
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -554,10 +571,12 @@ function AppShell() {
         <div className="topbar-tools">
           <label className="language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label>
           <ThemeButton theme={theme} setTheme={setTheme}/>
-          <button className="icon-button notification" aria-label="Notifications"><Icon name="bell"/><i/></button>
-          <button className="avatar" aria-label="Open profile">AM</button>
+          <button className="icon-button notification" aria-label="Notifications demonstration" disabled><Icon name="bell"/></button>
+          <span className="avatar" aria-label="Profile initials">{auth.user?.avatar_initials}</span>
+          <button className="soft-button phase-signout" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out..." : "Sign out"}</button>
         </div>
       </header>
+      {signOutError && <p className="phase-error page" role="alert">{signOutError}</p>}
       <Outlet/>
     </main>
   </div>;
@@ -612,25 +631,6 @@ function PageHeader({ eyebrow, title, text, actions }: { eyebrow?: string; title
 
 function Stat({ icon, label, value, note, tone = "pink" }: { icon: IconName; label: string; value: string; note: string; tone?: string }) {
   return <article className="stat-card"><span className={`stat-icon ${tone}`}><Icon name={icon}/></span><div><p>{label}</p><strong>{value}</strong><small>{note}</small></div></article>;
-}
-
-function Dashboard() {
-  return <div className="page dashboard">
-    <PageHeader eyebrow="Good morning, Amara" title="Your online safety. All in one place." text="Protect your identity. Save proof. Find support." actions={<><button className="soft-button"><Icon name="plan" size={17}/> Safety plan</button><Link className="button small" to="/app/detection"><Icon name="scan" size={17}/> Open scan demo</Link></>}/>
-    <div className="protection-banner"><div className="protection-emblem"><Icon name="shield" size={30}/><i/></div><div><span className="live-pill"><i/>Product overview</span><h2>Your safety tools are ready</h2><p>Choose a tool below. Start when you are ready.</p></div><div className="banner-metric"><span>Experience</span><strong>19 connected modules</strong></div><Link to="/app/module/identity-shield" className="round-arrow" aria-label="View identity shield"><Icon name="arrow"/></Link></div>
-    <div className="stat-grid"><Stat icon="file" label="Incident reports" value="3" note="Sample records"/><Stat icon="vault" label="Evidence items" value="28" note="Sample records" tone="rose"/><Stat icon="eye" label="Pending review" value="2" note="Needs attention" tone="plum"/><Stat icon="users" label="Trusted contacts" value="4" note="Example circle" tone="soft"/></div>
-    <div className="dashboard-grid">
-      <article className="panel activity-panel"><div className="panel-title"><div><span className="page-eyebrow">Example intelligence</span><h2>Protection activity</h2></div><select aria-label="Activity period"><option>Last 7 days</option><option>Last 30 days</option></select></div><div className="chart-wrap"><div className="chart-y"><span>20</span><span>15</span><span>10</span><span>5</span><span>0</span></div><div className="chart"><span/><span/><span/><span/><span/><svg viewBox="0 0 650 190" preserveAspectRatio="none"><defs><linearGradient id="chartfill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#EC4899" stopOpacity=".42"/><stop offset="1" stopColor="#EC4899" stopOpacity="0"/></linearGradient></defs><path className="area" d="M0 160 C55 150 65 100 125 110 S210 145 260 88 S340 120 395 72 S480 115 525 48 S600 80 650 22 L650 190H0Z"/><path className="line" d="M0 160 C55 150 65 100 125 110 S210 145 260 88 S340 120 395 72 S480 115 525 48 S600 80 650 22"/></svg><div className="chart-labels"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div></div></div></article>
-      <article className="panel recent-panel"><div className="panel-title"><div><span className="page-eyebrow">Timeline</span><h2>Recent activity</h2></div><button className="link-button">View all</button></div><div className="timeline">
-        <div><span className="timeline-icon safe"><Icon name="check" size={15}/></span><p><strong>Full identity scan complete</strong><small>8 connected accounts · 08:42</small></p></div>
-        <div><span className="timeline-icon warning"><Icon name="eye" size={15}/></span><p><strong>Impersonation reviewed</strong><small>Instagram · Yesterday</small></p></div>
-        <div><span className="timeline-icon pink"><Icon name="vault" size={15}/></span><p><strong>Evidence encrypted</strong><small>4 new items · Mon</small></p></div>
-        <div><span className="timeline-icon plum"><Icon name="users" size={15}/></span><p><strong>Trusted contact updated</strong><small>Safety circle · Sun</small></p></div>
-      </div></article>
-    </div>
-    <div className="section-row"><div><span className="page-eyebrow">Recommended for you</span><h2>Simple steps to stay safer</h2></div><button className="link-button">View all recommendations <Icon name="arrow" size={15}/></button></div>
-    <div className="recommend-grid"><article><span><Icon name="user"/></span><div><small>2 min setup</small><h3>Check your public profiles</h3><p>See what other people can find about you.</p><Link to="/app/module/identity-shield">Start check <Icon name="arrow" size={15}/></Link></div></article><article><span><Icon name="users"/></span><div><small>Safety essential</small><h3>Add people you trust</h3><p>Choose people you can contact when you need help.</p><Link to="/app/module/trusted-circle">Add contacts <Icon name="arrow" size={15}/></Link></div></article><article><span><Icon name="learn"/></span><div><small>5 min guide</small><h3>Learn to spot fake content</h3><p>Learn simple signs of fake images and audio.</p><Link to="/app/module/learning-hub">Learn more <Icon name="arrow" size={15}/></Link></div></article></div>
-  </div>;
 }
 
 function Detection() {
@@ -694,7 +694,7 @@ function Vault() {
 function Recovery() {
   const [mood, setMood] = useState("Steady");
   return <div className="page recovery">
-    <PageHeader eyebrow="Your pace. Your choices." title="Recovery Centre" text="Find clear next steps and people who can help." actions={<span className="secure-chip"><Icon name="heart" size={15}/>Trauma-informed</span>}/>
+    <PageHeader eyebrow="Recovery demonstration" title="Recovery Centre" text="Find clear next steps and people who can help." actions={<span className="secure-chip"><Icon name="heart" size={15}/>Trauma-informed</span>}/>
     <div className="recovery-hero"><div className="recovery-hero-copy"><span className="page-eyebrow">A quick check-in</span><h2>How are you feeling today?</h2><p>Only you can see this choice.</p><div className="moods">{["Overwhelmed","Uncertain","Steady","Stronger"].map((m)=><button className={mood===m?"active":""} onClick={()=>setMood(m)} key={m}>{m}<i/></button>)}</div></div><div className="recovery-artwork"><img src={recoverySupportArtwork} alt="Woman surrounded by a calm and supportive circle"/><div className="recovery-artwork-note"><span><Icon name="heart" size={18}/></span><div><strong>Take a moment</strong><small>Breathe in · 4 seconds</small></div></div></div></div>
     <div className="recovery-grid"><article className="recovery-card featured"><span><Icon name="plan"/></span><small>Your next step</small><h3>Continue your safety plan</h3><p>You have finished three of five sample steps.</p><div className="progress"><i><em/></i><b>60%</b></div><button className="button small">Continue plan <Icon name="arrow" size={15}/></button></article><article className="recovery-card"><span><Icon name="users"/></span><small>People you trust</small><h3>Your support circle</h3><p>Keep your trusted contacts in one place.</p><div className="support-avatars"><i>LK</i><i>MN</i><button>+</button></div><button className="link-button">Manage sample contacts <Icon name="arrow" size={14}/></button></article><article className="recovery-card"><span><Icon name="scale"/></span><small>Know your options</small><h3>Practical & legal guidance</h3><p>Find useful information for your location.</p><ul><li><Icon name="check" size={13}/>Documenting incidents</li><li><Icon name="check" size={13}/>Reporting platform abuse</li><li><Icon name="check" size={13}/>Finding local support</li></ul><button className="link-button">Explore resources <Icon name="arrow" size={14}/></button></article></div>
     <div className="support-line"><span><Icon name="heart"/></span><div><strong>Need immediate support?</strong><p>You deserve help. Connect to confidential resources in your region.</p></div><button className="soft-button">Find support now</button></div>
@@ -721,8 +721,10 @@ export const router = createBrowserRouter([
     Component: RootLayout,
     children: [
       { path: "/", Component: Landing },
-      { path: "/app", Component: AppShell, children: [
-        { index: true, Component: Dashboard },
+      { path: "/login", element: <AuthPage key="login" mode="login" /> },
+      { path: "/register", element: <AuthPage key="register" mode="register" /> },
+      { path: "/app", element: <Protected><AppShell /></Protected>, children: [
+        { index: true, Component: CaseDashboard },
         { path: "detection", Component: Detection },
         { path: "attack-chain", Component: AttackChain },
         { path: "vault", Component: Vault },
