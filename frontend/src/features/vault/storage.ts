@@ -8,13 +8,16 @@ let database: Promise<IDBDatabase> | undefined;
 function openDatabase(): Promise<IDBDatabase> {
   if (!database) {
     database = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open("medusa-evidence", 1);
-      request.onupgradeneeded = () => {
+      const request = indexedDB.open("medusa-evidence", 2);
+      request.onupgradeneeded = (event) => {
         const db = request.result;
-        db.createObjectStore("headers", { keyPath: "owner" });
-        db.createObjectStore("catalog", { keyPath: ["owner", "id"] }).createIndex("owner", "owner");
-        db.createObjectStore("payloads", { keyPath: ["owner", "id"] });
-        db.createObjectStore("nonces", { keyPath: ["owner", "nonce"] });
+        if (event.oldVersion < 1) {
+          db.createObjectStore("headers", { keyPath: "owner" });
+          db.createObjectStore("catalog", { keyPath: ["owner", "id"] }).createIndex("owner", "owner");
+          db.createObjectStore("payloads", { keyPath: ["owner", "id"] });
+          db.createObjectStore("nonces", { keyPath: ["owner", "nonce"] });
+        }
+        if (event.oldVersion < 2) db.createObjectStore("recoveryDrafts", { keyPath: "owner" });
       };
       request.onerror = () => reject(request.error);
       request.onblocked = () => reject(new Error("Close other MEDUSA tabs and reopen the vault."));
@@ -65,6 +68,26 @@ export const payload = (owner: string, id: string) =>
 
 export const readItem = (owner: string, id: string) =>
   transaction<CatalogItem | undefined>(["catalog"], "readonly", (tx) => tx.objectStore("catalog").get([owner, id]));
+
+export const readRecoveryDraft = (owner: string, signal: AbortSignal) =>
+  transaction<CatalogItem | undefined>(["recoveryDrafts"], "readonly", (tx) => tx.objectStore("recoveryDrafts").get(owner), signal);
+
+export async function replaceRecoveryDraft(owner: string, revision: string | undefined,
+  next: CatalogItem | null, signal: AbortSignal) {
+  let applied = false;
+  await transaction<CatalogItem | undefined>(["recoveryDrafts"], "readwrite", (tx) => {
+    const store = tx.objectStore("recoveryDrafts");
+    const request = store.get(owner);
+    request.onsuccess = () => {
+      if (request.result?.revision !== revision) return;
+      applied = true;
+      if (next) store.put(next);
+      else store.delete(owner);
+    };
+    return request;
+  }, signal);
+  if (!applied) throw new Error("The draft changed in another tab. Close and reopen the draft.");
+}
 
 export async function reserveNonce(owner: string, signal: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
   for (let attempt = 0; attempt < 4; attempt++) {

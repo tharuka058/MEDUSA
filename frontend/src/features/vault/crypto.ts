@@ -60,7 +60,7 @@ export async function unlockVault(header: VaultHeader, password: string) {
 }
 
 export async function seal(
-  key: CryptoKey, owner: string, id: string, purpose: "details" | "original",
+  key: CryptoKey, owner: string, id: string, purpose: "details" | "original" | "recovery-draft",
   data: BufferSource, signal: AbortSignal,
 ): Promise<SealedItem> {
   const iv = await reserveNonce(owner, signal);
@@ -72,7 +72,7 @@ export async function seal(
 }
 
 export async function unseal(
-  key: CryptoKey, item: SealedItem, owner: string, id: string, purpose: "details" | "original",
+  key: CryptoKey, item: SealedItem, owner: string, id: string, purpose: "details" | "original" | "recovery-draft",
 ) {
   if (item.version !== version || item.owner !== owner || item.id !== id || item.iv.length !== 12) {
     throw new Error("Evidence record does not match the vault.");

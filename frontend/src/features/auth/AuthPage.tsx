@@ -45,6 +45,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         <button className="button full" disabled={busy || auth.status === "loading"}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
       <p>{register ? <Link to="/login">Already have an account? Sign in</Link> : <Link to="/register">Create an account</Link>}</p>
+      <Link to="/offline">Open restricted offline tools</Link>
     </section>
   </main>;
 }

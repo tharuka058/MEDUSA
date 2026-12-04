@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { Navigate, useLocation } from "react-router";
+import { Link, Navigate, useLocation } from "react-router";
+import { useOnline } from "../offline/network";
 
 const apiBase = import.meta.env.VITE_API_BASE_URL || `${location.protocol}//${location.hostname}:8000/api/v1`;
+const offlineLogout = "medusa-offline-signout";
 type User = { id: string; display_alias: string; avatar_initials: string };
 type Session = { user: User; access_token: string; expires_in: number };
 type AuthState = { status: "loading" | "anonymous" | "authenticated" | "unavailable"; user: User | null };
@@ -51,6 +53,10 @@ async function withCookieLock<T>(operation: () => Promise<T>): Promise<T> {
 }
 
 function renew(): Promise<Session | null> {
+  if (localStorage.getItem(offlineLogout)) {
+    publish(null, "anonymous");
+    return Promise.resolve(null);
+  }
   if (!pendingRefresh) {
     const started = generation;
     pendingRefresh = withCookieLock(async () => {
@@ -79,6 +85,7 @@ function renew(): Promise<Session | null> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (!navigator.onLine) throw new ApiError(503, "This feature requires a connection to the MEDUSA server.");
   if (!session) throw new ApiError(401, "Please sign in again.");
   const started = generation;
   const current = expiresAt - Date.now() < 15_000 ? await renew() : session;
@@ -96,6 +103,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 async function authenticate(mode: "login" | "register", credentials: Credentials) {
   await withCookieLock(async () => {
     const next = await request<Session>(`/auth/${mode}`, { method: "POST", body: JSON.stringify(credentials) });
+    localStorage.removeItem(offlineLogout);
     generation++;
     publish(next, "authenticated");
     channel?.postMessage("account-changed");
@@ -103,6 +111,13 @@ async function authenticate(mode: "login" | "register", credentials: Credentials
 }
 
 async function logout() {
+  if (!navigator.onLine) {
+    localStorage.setItem(offlineLogout, "1");
+    generation++;
+    publish(null, "anonymous");
+    channel?.postMessage("signed-out");
+    return;
+  }
   await withCookieLock(async () => {
     if (!session) return;
     try {
@@ -146,11 +161,22 @@ export function useAuth() {
 export function Protected({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const current = useLocation();
+  const online = useOnline();
+  if (!online && !auth.user) return <Navigate to="/offline" replace />;
   if (auth.status === "loading") return <main className="auth-page" role="status">Restoring your session…</main>;
   if (auth.status === "unavailable") return <main className="auth-page"><div className="panel auth-panel">
     <h1>MEDUSA is temporarily unavailable</h1>
     <button className="button" onClick={() => void auth.restore().catch(() => undefined)}>Try again</button>
+    <Link to="/offline">Open restricted offline tools</Link>
   </div></main>;
   if (!auth.user) return <Navigate to="/login" replace state={{ returnTo: current.pathname }} />;
   return children;
+}
+
+export async function publicResource(path: "/resources" | `/academy/public-lessons?language=${"en" | "si" | "ta"}`, signal?: AbortSignal) {
+  const response = await fetch(`${apiBase}${path}`, { credentials: "omit", cache: "no-store", signal, redirect: "error" });
+  if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) {
+    throw new Error("Public resources could not be downloaded.");
+  }
+  return response.json();
 }

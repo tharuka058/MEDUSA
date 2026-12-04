@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router";
 import { api } from "../auth/session";
 import { lockEvidenceViews, quickExit } from "./privacy";
 
@@ -72,7 +73,8 @@ export function PrivacyControls() {
 
   return <div className="page"><section className="panel phase-panel">
     <h1>Privacy controls</h1>
-    <p>Quick Exit locks the vault, clears its previews and opens your chosen destination. Browser history, downloads, operating-system activity and network records may remain.</p>
+    <Link to="/offline">Offline tools and installation</Link>
+    <p>Quick Exit locks the vault, clears its previews and opens your chosen destination. Installed icons, browser history, downloads, operating-system activity and network records may remain.</p>
     {loading ? <p role="status">Loading settings…</p> :
       <form className="phase-form" key={JSON.stringify(preferences)} onSubmit={submit}>
         <label className="privacy-check"><input name="discreet" type="checkbox" defaultChecked={preferences.discreet_mode} />

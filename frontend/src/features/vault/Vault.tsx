@@ -1,6 +1,4 @@
-import { ReportingWorkspace } from "../reporting/ReportingWorkspace";
-import { AdvancedWorkspace } from "../advanced/AdvancedWorkspace";
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
 import { setupVault, unlockVault, seal, sealDetails, unseal, sha256 } from "./crypto";
@@ -12,6 +10,11 @@ import {
 } from "./evidence";
 import { SafeShare } from "./SafeShare";
 import { VAULT_LOCK_EVENT } from "./privacy";
+import { RecoveryDraft } from "../offline/RecoveryDraft";
+import { useOnline } from "../offline/network";
+
+const AdvancedWorkspace = lazy(() => import("../advanced/AdvancedWorkspace").then((module) => ({ default: module.AdvancedWorkspace })));
+const ReportingWorkspace = lazy(() => import("../reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
 import { QuickExit } from "./PrivacyControls";
 import { DetectionWorkspace } from "../analysis/DetectionWorkspace";
 
@@ -169,6 +172,8 @@ type VaultContext = { owner: string; vaultKey: CryptoKey; signal: AbortSignal };
 type ItemSetter = React.Dispatch<React.SetStateAction<VaultItem[]>>;
 
 function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & { items: VaultItem[]; setItems: ItemSetter }) {
+  const online = useOnline();
+  const [showDraft, setShowDraft] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
   const [search, setSearch] = useState("");
@@ -188,7 +193,7 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
     }).catch(() => { if (!signal.aborted) setCaseError(true); });
   }
 
-  useEffect(() => { loadCases(); }, [signal]);
+  useEffect(() => { if (online) loadCases(); }, [signal, online]);
 
   const item = items.find((row) => row.entry.id === selected);
   const query = search.trim().toLowerCase();
@@ -246,18 +251,22 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   return <>
     <div className="vault-row vault-controls">
       <button className="button" onClick={() => { setAdding(!adding); setUploadError(""); }}>{adding ? "Close add form" : "Add evidence"}</button>
-      <button className="soft-button" onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
-      <button className="soft-button" onClick={() => setShowScanner(!showScanner)}>{showScanner ? "Close face-image scanner" : "Screen a vault face image"}</button>
+      <button className="soft-button" disabled={!online} onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
+      <button className="soft-button" disabled={!online} onClick={() => setShowScanner(!showScanner)}>{showScanner ? "Close face-image scanner" : "Screen a vault face image"}</button>
+      <button className="soft-button" onClick={() => setShowDraft(!showDraft)}>{showDraft ? "Close recovery draft" : "Open recovery draft"}</button>
       <label>Search evidence<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       <label>Category filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All categories</option>
         {categories.map((category) => <option key={category}>{category}</option>)}</select></label>
     </div>
+    {showDraft && <RecoveryDraft owner={owner} vaultKey={vaultKey} signal={signal} cases={cases} />}
+    {online && (showScanner || showReport) && <Suspense fallback={<p role="status">Loading workspace…</p>}>
     {showScanner && <AdvancedWorkspace mode="image" vault={{ items, owner, vaultKey, signal }} />}
     {showReport && <ReportingWorkspace vaultSignal={signal} onClose={() => setShowReport(false)} local={items.map((item) => ({
       id: item.entry.id, caseId: item.details.caseId, title: item.details.title, mime: item.details.mime,
       hash: item.details.hash, capturedAt: item.details.capturedAt, size: item.details.size,
       open: async () => (await openOriginal(owner, vaultKey, item, signal)).blob,
     }))} />}
+    </Suspense>}
     {adding && <section className="panel phase-panel"><h2>Add evidence</h2>
       <form className="phase-form" onSubmit={save}>
         <label>Source<select value={source} onChange={(event) => setSource(event.target.value as "file" | "text")}>
@@ -370,7 +379,7 @@ function EvidenceDetail({
   function verify() {
     void run(async () => {
       await openOriginal(owner, vaultKey, item, signal);
-      if (details.sync === "local") { setNotice("Local SHA-256 verified."); return; }
+      if (details.sync === "local" || !navigator.onLine) { setNotice("Local SHA-256 verified."); return; }
       try {
         setNotice(await verifyMetadata(item, signal) ? "Local and server SHA-256 verified." : "The server digest does not match. The local digest was verified.");
       } catch (failure) {

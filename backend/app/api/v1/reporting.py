@@ -14,7 +14,7 @@ from app.core.errors import ApiError
 from app.models import AIAnalysisRun, EvidenceMetadata, Incident, IncidentRelationship, Report, TrustedContact
 from app.repositories.core import page, require_owned
 from app.schemas.phase_one import Input
-from app.services.attack_chain import confirmed_categories, scoped
+from app.services.attack_chain import case_lock, confirmed_categories, scoped
 from app.services.auth import now
 from app.services.core import fields, get_case
 from app.services.resource_directory import DIRECTORY
@@ -59,6 +59,12 @@ class RecoveryPlan(Input):
     checklist: Checklist = Field(default_factory=Checklist)
     next_step: str = Field(default="", max_length=500)
     reminder_at: AwareDatetime | None = None
+
+
+class RecoveryDraft(Input):
+    baseline: SHA256
+    checklist: Checklist
+    next_step: str = Field(max_length=500)
 
 
 class ShareScope(Input):
@@ -247,10 +253,34 @@ async def recovery(case_id: UUID, db: Db, actor: Current):
 
 @router.patch("/cases/{case_id}/recovery")
 async def update_recovery(case_id: UUID, data: RecoveryPlan, db: Db, actor: Current):
-    case = await get_case(db, actor.user_id, case_id)
+    case = await case_lock(db, actor.user_id, case_id)
     case.recovery_plan = data.model_dump(mode="json")
     await db.commit()
     return data
+
+
+def recovery_snapshot(case):
+    plan = RecoveryPlan.model_validate(case.recovery_plan).model_dump(mode="json")
+    return {"baseline": digest(plan), "plan": plan}
+
+
+@router.get("/cases/{case_id}/recovery-draft")
+async def recovery_draft(case_id: UUID, db: Db, actor: Current):
+    return recovery_snapshot(await get_case(db, actor.user_id, case_id))
+
+
+@router.patch("/cases/{case_id}/recovery-draft")
+async def sync_recovery_draft(case_id: UUID, data: RecoveryDraft, db: Db, actor: Current):
+    case = await case_lock(db, actor.user_id, case_id)
+    current = recovery_snapshot(case)
+    desired = {**current["plan"], **data.model_dump(mode="json", exclude={"baseline"})}
+    if desired == current["plan"]:
+        return current
+    if data.baseline != current["baseline"]:
+        raise ApiError(409, "RECOVERY_CONFLICT", "This plan changed on the server. Review the current plan before syncing.")
+    case.recovery_plan = desired
+    await db.commit()
+    return recovery_snapshot(case)
 
 
 def contacts(owner):
