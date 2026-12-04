@@ -126,3 +126,21 @@ See docs/ai-engine-design.md for model selection, evaluation commands and limita
 - **Overview** shows account-specific counts and progress. Evidence totals reflect synced metadata only. Concern and relationship counts reflect saved case observations and pending reviews.
 
 The prevention tools do not contact platforms or open recorded URLs. The audit does not inspect external accounts or devices. Pattern matching cannot guarantee that content is safe to share.
+
+## Phase 8 PWA and offline use
+
+Open **Offline tools and installation** from the workspace. Use a production build on HTTPS or localhost to install the app shell. On a supported browser, use its Install or Add to Home screen menu. Android and desktop installation depend on browser support. Installation can make a MEDUSA icon visible. Use **Apply update** after saving work when an update is ready.
+
+| Capability | Offline availability |
+| --- | --- |
+| App shell and local privacy inspection and SafeShare | Available after the production shell is installed. These tools can be used without an account. |
+| Public Academy reading and safety resources | Available after downloading the public library for the selected language. Scored quizzes and progress require MEDUSA. Check live sources when connected. |
+| Local privacy checklist | Available in the restricted workspace for the current visit. Account audit progress requires MEDUSA. |
+| Unlock, add, read, hash and redact local vault evidence | Available in the same previously authenticated tab with the vault passphrase. A fresh offline tab or reload opens the restricted workspace. |
+| Encrypted recovery draft | Available from the unlocked vault. Attach or review a case online. Synchronization is explicitly requested and uses the current case plan for conflict detection. |
+| Case data, account changes, synced evidence metadata, reports, Trusted Circle and recovery sync | Require the MEDUSA server. Original files stay local. |
+| Harassment classification, deepfake inference and attack-chain processing | Require the MEDUSA server. Optional external text analysis additionally requires configured and approved external processing. |
+
+Offline sign-out closes private access in this browser and prevents silent restoration. It cannot revoke the server session while offline. Signing in online again is required. Quick Exit clears local views and uses a neutral cached page while offline. Device records, browser history, downloads, installed icons and network activity may remain visible.
+
+English, Sinhala and Tamil share a centralized interface catalog. English is shown when a string has no translation. Native-speaker review remains pending, especially for legal, emergency and safety wording.

@@ -285,3 +285,10 @@ All routes below are relative to /api/v1, authenticated, owner scoped and return
 | GET /dashboard | Read owner-specific case, incident, synced reference, accepted or corrected finding, pending relationship, saved concern and completion counts. |
 
 Exposure URLs accept HTTP and HTTPS. Login credentials and common credential query parameters are rejected. The URL is rendered as text and never fetched or automatically sent to the report workspace.
+
+## Phase 8 public downloads and offline draft synchronization
+
+- GET /api/v1/academy/public-lessons?language=en exposes only public reading material and answer-free questions. Quiz scoring remains authenticated. The public offline library also downloads the existing GET /api/v1/resources directory. The frontend stores selected public fields only.
+- GET /api/v1/cases/{case_id}/recovery-draft returns baseline and plan using the current authenticated case owner.
+- PATCH /api/v1/cases/{case_id}/recovery-draft accepts baseline, checklist and next_step. It applies the change under a case row lock and leaves reminder_at unchanged. An already-applied change returns the current snapshot without reapplying it. An outdated baseline with different content returns 409 RECOVERY_CONFLICT.
+- Every other private API keeps its existing authentication and connectivity requirements. There is no background sync queue or automatic original-evidence upload.

@@ -39,3 +39,24 @@ Run the database suite against a migrated, fictionally seeded MEDUSA development
 ## Planned CI and deployment
 
 GitHub Actions, production TLS and headers, backup retention, and deployment environments are future work. The planned release gate includes frontend build and type checking, a PostgreSQL migration round-trip, database and API security tests, offline browser tests, secret scanning, and AI evaluation. The Compose stack is for local development.
+
+## Phase 8 PWA deployment
+
+Run npm ci and npm run build from frontend. Serve the contents of dist at the origin root via HTTPS. Serve sw.js, manifest.webmanifest, offline-exit.html and icon paths directly. Allow browser navigation fallback to index.html for client routes. Give hashed assets immutable caching and revalidate sw.js and index.html on requests. Exclude API routes and private files from navigation fallback and static asset caching. If API and frontend origins differ, configure the API URL at build time and allow the exact frontend origin for CORS.
+
+For local PWA testing, serve the production build on the authorized localhost origin with Vite preview. The normal Vite development server does not register the service worker. Run the existing Playwright tests with MEDUSA_E2E_PWA=1 and an installed browser channel. Run node scripts/measure-pwa.mjs from frontend against the same preview for repeatable CPU, network and Axe measurements. Preview is a local verification server. See README for the offline capability matrix.
+
+### Production PWA measurements
+
+Measured locally on December 5, 2026, with Microsoft Edge 158.0.4370.61 and a 390×844 touch viewport. Browser emulation used 4× CPU throttling, 150 ms network latency and 1.6 Mbps download. One navigation per condition was measured from the load request until the Offline workspace heading was visible.
+
+| Item | Observed |
+| --- | ---: |
+| Initial JavaScript entry | 435,241 bytes |
+| Initial JavaScript entry, gzip | 131,620 bytes |
+| Service worker script | 3,820 bytes |
+| Cold workspace navigation | 3,856 ms |
+| Warm workspace reload | 1,116 ms |
+| Disconnected workspace reload | 855 ms |
+
+The workspace returned from the precached shell when the browser context disconnected. Axe reported zero violations in the audited offline workspace in light and dark mode. This automated audit covered that workspace and state only. The browser checks include 320, 360, 390, 768 and 1440 CSS pixels, keyboard access, and two local scripts. These results come from desktop browser emulation. Physical Android testing, manual assistive-technology review and native-speaker localization review remain open. The shared catalog contains 464 distinct English lookup keys with Sinhala and Tamil entries, including existing and legacy interface copy. Unmatched text still uses English.

@@ -15,7 +15,7 @@ The architecture replaces managed BaaS platforms (such as Supabase or Firebase) 
 
 1. **Zero-Plaintext Server Evidence by Default:** Sensitive original evidence (screenshots, message exports, audio recordings, personal media) is encrypted client-side using **AES-256-GCM (Web Crypto API)** before storage in **IndexedDB** or optional ciphertext sync. PostgreSQL stores only pseudonymous metadata, SHA-256 integrity hashes, editable graph links, consent receipts, and report manifests.
 2. **Bounded, Human-in-the-Loop AI:** The LangGraph AI engine runs as constrained software roles behind an explicit **Output Validator**. It produces candidate links, span-cited harassment flags, and draft dossiers with explicit uncertainty—never automated accusations, violence predictions, or automatic external reporting.
-3. **Resilient Offline-First Experience:** Core workflows (incident capture, local encrypted vault, SafeShare metadata stripping/redaction, cached trilingual guidance, emergency directory, quick exit) operate offline even when cloud APIs are unavailable.
+3. **Resilient Offline-First Experience:** The installed shell supports local redaction, explicitly downloaded public guidance and, in an already authenticated tab, the local encrypted vault. Server incident capture requires connectivity.
 
 ---
 
@@ -35,7 +35,7 @@ Inspection of `D:\MEDUSA` shows:
 | `docs/` | Proposal and architecture documents | The PDF records the original proposal. The roadmap and API contract define the current stack and planned endpoints. |
 
 > **Approved Frontend Stack Alignment:**  
-> The existing UI in `frontend/` is built on **Vite 8 + React 19 + React Router 7 + Tailwind CSS v4 + TypeScript**, preserving the pink/burgundy design system (`frontend/src/index.css`), animations, responsiveness, and trilingual state (`frontend/src/app/routes.tsx`). Rather than migrating to Next.js, MEDUSA retains this Vite + React 19 application and incrementally integrates **React Flow** (`@xyflow/react`), **IndexedDB** (`idb`), **Web Crypto API** (`AES-256-GCM` + `SHA-256`), and **PWA offline caching** (`vite-plugin-pwa`) directly against the FastAPI REST API.
+> The existing UI in `frontend/` is built on **Vite 8 + React 19 + React Router 7 + Tailwind CSS v4 + TypeScript**, preserving the pink/burgundy design system (`frontend/src/index.css`), animations, responsiveness, and trilingual state (`frontend/src/app/routes.tsx`). Rather than migrating to Next.js, MEDUSA retains this Vite + React 19 application and incrementally integrates **React Flow** (`@xyflow/react`), **IndexedDB** (`idb`), **Web Crypto API** (`AES-256-GCM` + `SHA-256`), and **PWA offline caching** (a build-generated static allowlist) directly against the FastAPI REST API.
 
 ### 2.2 Existing Frontend Routes, Forms, Mock Data & Workflows
 
@@ -213,3 +213,7 @@ The dedicated authenticated API executes three bounded LangGraph assessments and
 ## Phase 7 prevention architecture
 
 The Identity Firewall runs bounded text pattern matching and image metadata inspection in the browser. It can hand the selected image to SafeShare without an upload. The prevention API serves the curated platform guides and versioned multilingual Academy lessons. Attempts are scored on the server. Audit states, approved summary counts and learning progress reuse the owner-scoped preferences row. Exposure records reuse the case owner policy. The dashboard derives counts from current authorized records and saved user actions. Prevention uses no external model, device inspection, automatic link fetching or platform submission.
+
+## Phase 8 application and offline boundary
+
+The production Vite build emits a versioned service worker with an exact static asset list. It precaches the shell, icons, generated chunks and packaged fonts. It does not use runtime API caching. The user can separately download the public lesson and official source snapshot, which is stored in a separate cache. The authenticated account stays in memory. A cold offline launch has only restricted local tools and downloaded public material. The vault and its encrypted recovery draft share the existing passphrase and account namespace. The case recovery draft endpoint uses a content baseline with the case row locked to detect concurrent changes.
