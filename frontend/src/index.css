@@ -888,11 +888,11 @@ html {
 .vault-access { max-width: 660px; }
 .vault-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .vault-controls, .vault-workspace { margin-block: 18px; }
-.vault-detail { min-width: 0; }
+.vault-detail, .safeshare { min-width: 0; }
 .vault-detail > * + * { margin-top: 12px; }
 .vault-detail p, .vault-access p { margin-block: 10px; }
-.vault-controls label { display: grid; gap: 5px; }
-.vault-controls input, .vault-controls select, .phase-form textarea {
+.vault-controls label, .vault-coordinates label { display: grid; gap: 5px; }
+.vault-controls input, .vault-controls select, .vault-coordinates input, .phase-form textarea {
   max-width: 100%; min-width: 0; background: var(--surface, transparent);
   border: 1px solid var(--border); color: inherit; padding: 8px; border-radius: 8px;
 }
@@ -900,3 +900,11 @@ html {
 .vault-dialog { max-width: min(92vw, 480px); margin: auto; }
 .vault-dialog::backdrop { background: rgb(30 10 28 / 70%); }
 .vault-text-preview { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 390px; overflow: auto; }
+.safeshare-previews { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.safeshare-previews canvas { width: 100%; height: auto; background: var(--surface, transparent); }
+.safeshare-previews canvas[aria-label="Redaction canvas"] { touch-action: none; cursor: crosshair; }
+.vault-coordinates { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.vault-coordinates input { width: 7ch; }
+@media(max-width:560px) {
+  .safeshare-previews { grid-template-columns: minmax(0, 1fr); }
+}

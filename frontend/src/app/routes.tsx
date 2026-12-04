@@ -640,7 +640,7 @@ function Detection() {
   const [analysing, setAnalysing] = useState(false);
   const run = () => { setAnalysing(true); setTimeout(() => setAnalysing(false), 1800); };
   return <div className="page">
-    <PageHeader eyebrow="MEDUSA Intelligence Demo" title="AI Detection Centre" text="Try a sample content check. This is only a demo." actions={<Link className="soft-button" to="/app/vault">Open Evidence Vault</Link>}/>
+    <PageHeader eyebrow="MEDUSA Intelligence Demo" title="AI Detection Centre" text="Try a sample content check. This is only a demo." actions={<Link className="soft-button" to="/app/vault">Open Evidence Vault and SafeShare</Link>}/>
     <div className="detection-layout">
       <article className="panel upload-panel"><div className="detection-artwork"><img src={aiDetectionArtwork} alt="Layered digital shield protecting an image during a content check"/></div><div className="panel-title"><div><span className="page-eyebrow">New analysis</span><h2>What do you want to check?</h2></div></div><div className="type-tabs"><button className="active">Image</button><button>Video</button><button>Audio</button><button>Message</button></div>
         <label className="dropzone"><input type="file" accept="image/*,video/*,audio/*" onChange={(e) => setFile(e.target.files?.[0]?.name || null)}/><span><Icon name="upload"/></span><strong>{file || "Drop a file here"}</strong><p>{file ? "Ready for private analysis" : "or choose a file · up to 100MB"}</p></label>

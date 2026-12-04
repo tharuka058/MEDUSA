@@ -8,6 +8,7 @@ import {
   categories, disableSync, enableSync, getChoices, openOriginal, removeMetadata, syncMetadata, verifyMetadata,
   type CaseChoice, type Category, type Details, type IncidentChoice, type VaultItem,
 } from "./evidence";
+import { SafeShare } from "./SafeShare";
 import { VAULT_LOCK_EVENT } from "./privacy";
 
 const IDLE_MS = 5 * 60 * 1000;
@@ -284,6 +285,7 @@ function EvidenceDetail({
   const [incidentId, setIncidentId] = useState(details.incidentId || "");
   const [incidents, setIncidents] = useState<IncidentChoice[]>([]);
   const [incidentError, setIncidentError] = useState(false);
+  const [original, setOriginal] = useState<Blob | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"delete" | "sync" | "remove" | "original" | "disable" | null>(null);
 
@@ -398,6 +400,7 @@ function EvidenceDetail({
         } else {
           await replaceItem(owner, item.entry.id, item.entry.revision, null, signal);
           signal.throwIfAborted();
+          setOriginal(null);
           setPreviewText(null);
           setItems((rows) => rows.filter((row) => row.entry.id !== item.entry.id));
         }
@@ -412,6 +415,9 @@ function EvidenceDetail({
         const text = await blob.slice(0, 65_536).text();
         signal.throwIfAborted();
         setPreviewText(text);
+      } else {
+        signal.throwIfAborted();
+        setOriginal(blob);
       }
     });
   }
@@ -457,6 +463,7 @@ function EvidenceDetail({
       <div className="vault-row">
         <button className="soft-button" disabled={busy} onClick={() => setEditing(!editing)}>{editing ? "Cancel editing" : "Edit details and links"}</button>
         <button className="soft-button" disabled={busy} onClick={verify}>Verify integrity</button>
+        {details.mime.startsWith("image/") && <button className="button" disabled={busy} onClick={preview}>Open SafeShare</button>}
         {details.mime === "text/plain" && <button className="soft-button" disabled={busy}
           onClick={() => previewText === null ? preview() : setPreviewText(null)}>{previewText === null ? "Preview text" : "Hide text"}</button>}
         <button className="soft-button" disabled={busy} onClick={() => setConfirm("original")}>Export original</button>
@@ -474,6 +481,7 @@ function EvidenceDetail({
       {error && <p className="phase-error" role="alert">{error}</p>}
       {busy && <p role="status">Working…</p>}
     </section>
+    {original && <SafeShare original={original} signal={signal} onClose={() => setOriginal(null)} />}
   </div>;
 }
 
