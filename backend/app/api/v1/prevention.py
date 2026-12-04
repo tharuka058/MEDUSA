@@ -99,9 +99,14 @@ async def save_assessment(data: Assessment, db: Db, actor: Current):
     return {"counts": data.counts}
 
 
+@router.get("/academy/public-lessons")
+async def public_lessons(language: Language = "en"):
+    return {"version": VERSION, "items": [lesson(key, language) for key in LESSONS]}
+
+
 @router.get("/academy/lessons")
 async def lessons(_actor: Current, language: Language = "en"):
-    return {"version": VERSION, "items": [lesson(key, language) for key in LESSONS]}
+    return await public_lessons(language)
 
 
 @router.get("/academy/progress")

@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "MEDUSA – Intelligent Digital Protection",
+  "short_name": "MEDUSA",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#41132d",
+  "background_color": "#fff6f8",
+  "icons": [
+    { "src": "/medusa-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/medusa-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
