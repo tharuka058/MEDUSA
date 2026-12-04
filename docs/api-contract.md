@@ -1,0 +1,232 @@
+# MEDUSA — Versioned REST API Contract
+
+**Base Path:** `/api/v1`  
+**Framework:** FastAPI + Pydantic v2 (OpenAPI 3.1 / Swagger UI at `/api/v1/docs` in dev only)  
+**Content-Type:** `application/json` (UTF-8)  
+**Authorization:** Short-lived Bearer JWT Access Token (`Authorization: Bearer <token>`) + `HttpOnly; Secure; SameSite=Lax` Refresh Cookie
+
+---
+
+## 1. Cross-Cutting Standards
+
+### 1.1 Standard Error Envelope
+All `4xx`/`5xx` errors return a uniform Pydantic error envelope without stack traces, database errors, or sensitive inputs:
+
+```json
+{
+  "error": {
+    "code": "CONSENT_REQUIRED",
+    "message": "Explicit opt-in consent is required before running AI analysis.",
+    "details": [
+      { "field": "consent_receipt_id", "issue": "missing_or_revoked" }
+    ],
+    "request_id": "req_01J...",
+    "timestamp": "2026-12-04T14:30:00Z"
+  }
+}
+```
+
+### 1.2 Standard Error Codes
+| HTTP | Code | Meaning |
+| :--- | :--- | :--- |
+| `400` | `VALIDATION_ERROR` | Pydantic schema or domain constraint failure |
+| `401` | `UNAUTHORIZED` | Missing, expired, or invalid JWT access token / refresh cookie |
+| `403` | `FORBIDDEN` | Resource exists or action is disallowed for current owner/role |
+| `403` | `CONSENT_REQUIRED` | Required `ConsentReceipt` missing or revoked |
+| `404` | `NOT_FOUND` | Resource not found (also used for non-owned UUIDs to prevent enumeration) |
+| `409` | `CONFLICT` | Duplicate email, duplicate case code, or invalid state transition |
+| `413` | `PAYLOAD_TOO_LARGE` | Input excerpt or metadata payload exceeds strict size cap |
+| `422` | `AI_VALIDATION_REJECTED` | LangGraph validator rejected unsafe/unsupported model output |
+| `429` | `RATE_LIMITED` | Rate limit exceeded (`Retry-After` header set) |
+| `503` | `AI_PROVIDER_UNAVAILABLE` | External LLM unavailable; client continues offline/local workflows |
+
+### 1.3 Pagination Convention
+List endpoints use cursor or bounded limit/offset pagination (`limit` default `20`, max `100`):
+
+```json
+{
+  "items": [],
+  "pagination": {
+    "limit": 20,
+    "next_cursor": "eyJjcmVhdGVkX2F0Ijoi...",
+    "has_more": false
+  }
+}
+```
+
+### 1.4 Ownership & Authorization Rule
+Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/...`, `/reports/...`, `/trusted-contacts/...`, and `/notifications/...` endpoint enforces:
+1. Valid authenticated `current_user`.
+2. Repository-level filter `owner_user_id == current_user.id`.
+3. PostgreSQL session variable `app.current_user_id = current_user.id` enforcing RLS.
+
+---
+
+## 2. Endpoint Specifications
+
+### 2.1 Health & System (`/health`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/health` | Public | Liveness & DB readiness check (no secret or version leakage) |
+
+### 2.2 Authentication (`/auth`)
+| Method | Endpoint | Auth | Rate Limit | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| `POST` | `/api/v1/auth/register` | Public | 5/min/IP | Register pseudonymous user + default profile & preferences |
+| `POST` | `/api/v1/auth/login` | Public | 10/min/IP | Verify Argon2id password, issue 15-min JWT + rotate `HttpOnly` refresh cookie |
+| `POST` | `/api/v1/auth/refresh` | Refresh Cookie + CSRF Header | 20/min/IP | Rotate opaque refresh token; revokes entire token family on reuse |
+| `POST` | `/api/v1/auth/logout` | Bearer + Refresh Cookie | 20/min | Revoke active `auth_sessions` row and clear cookie |
+| `GET` | `/api/v1/auth/sessions` | Bearer | 30/min | List active sessions (`device_label`, `created_at`, `expires_at`) |
+| `DELETE` | `/api/v1/auth/sessions/{session_id}` | Bearer | 20/min | Revoke a specific session |
+
+**`POST /api/v1/auth/register` Request & Response:**
+```json
+// Request
+{
+  "email": "amara.demo@example.org",
+  "password": "StrongPassphrase!2026",
+  "display_alias": "Amara",
+  "language": "en"
+}
+
+// 201 Created
+{
+  "user": {
+    "id": "b6d9f1a0-7f4e-4b3a-9c52-2e819a21f104",
+    "display_alias": "Amara",
+    "avatar_initials": "AM"
+  },
+  "access_token": "eyJhbGciOiJSUzI1NiIs...",
+  "token_type": "bearer",
+  "expires_in": 900
+}
+```
+
+### 2.3 Users & Preferences (`/users/me`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/users/me` | Bearer | Get pseudonymous profile + preferences |
+| `PATCH` | `/api/v1/users/me/profile` | Bearer | Update `display_alias`, `avatar_initials`, optional `district_code` |
+| `GET` | `/api/v1/users/me/preferences` | Bearer | Fetch synced `language`, `theme`, `discreet_mode`, `sensitive_notifications_enabled`, `quick_exit_url` |
+| `PATCH` | `/api/v1/users/me/preferences` | Bearer | Persist theme/language/discreet settings |
+| `DELETE` | `/api/v1/users/me` | Bearer + Password Re-verify | Hard delete user account and cascade all server metadata |
+
+### 2.4 Consent Management (`/consent`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/consent` | Bearer | List user's consent receipts across scopes |
+| `POST` | `/api/v1/consent` | Bearer | Record explicit opt-in consent receipt for a specific `scope` and optional `case_id` |
+| `POST` | `/api/v1/consent/{receipt_id}/revoke` | Bearer | Immediately revoke consent (`revoked_at = now()`) |
+
+**`POST /api/v1/consent` Request:**
+```json
+{
+  "case_id": "3c7b4a21-...",
+  "scope": "ai_text_analysis",
+  "purpose": "Analyze pasted message excerpt in Sinhala/English to identify harassment spans.",
+  "provider_disclosed": "gemini",
+  "granted": true,
+  "policy_version": "2026-12-v1"
+}
+```
+
+### 2.5 Cases (`/cases`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases` | Bearer | List user's cases (`status` filter, paginated) |
+| `POST` | `/api/v1/cases` | Bearer | Create a new case (`title`, `storage_mode`) |
+| `GET` | `/api/v1/cases/{case_id}` | Bearer (Owner) | Get case details and summary counts (for Dashboard cards) |
+| `PATCH` | `/api/v1/cases/{case_id}` | Bearer (Owner) | Update `title`, `status`, `storage_mode`, or `safety_plan_progress` |
+| `DELETE` | `/api/v1/cases/{case_id}` | Bearer (Owner) + Confirm | Permanently delete case and all cascaded metadata |
+
+### 2.6 Incidents (`/cases/{case_id}/incidents`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases/{case_id}/incidents` | Bearer (Owner) | Paginated incident timeline ordered by `occurred_at` |
+| `POST` | `/api/v1/cases/{case_id}/incidents` | Bearer (Owner) | Create incident (`incident_type`, `platform`, `title`, optional `user_notes_ciphertext`, `occurred_at`, `timestamp_source`) |
+| `PATCH` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Edit incident metadata or `review_status` |
+| `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Delete incident and linked edges |
+| `POST` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Attach an `evidence_metadata` item to an incident (`incident_evidence_links`) |
+| `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Detach evidence metadata from an incident without deleting the item |
+
+### 2.7 Evidence Metadata (`/cases/{case_id}/evidence`)
+> **Strict Rule:** This API accepts **cryptographic hashes and encrypted vault metadata only** — never unencrypted raw evidence files.
+
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases/{case_id}/evidence` | Bearer (Owner) | Filterable (`modality`, search) list of `evidence_metadata` records |
+| `POST` | `/api/v1/cases/{case_id}/evidence` | Bearer (Owner) + Consent (`metadata_sync`) | Register client-encrypted evidence metadata (`sha256_hash`, `mime_type`, `byte_size`, `encryption_iv_b64`, `local_vault_key_ref`, `exif_stripped`) |
+| `POST` | `/api/v1/cases/{case_id}/evidence/{evidence_id}/verify` | Bearer (Owner) | Compare device-recomputed SHA-256 against stored digest to detect tampering |
+| `DELETE` | `/api/v1/cases/{case_id}/evidence/{evidence_id}` | Bearer (Owner) | Remove metadata record |
+
+### 2.8 Digital Entities & Attack-Chain Relationships
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases/{case_id}/entities` | Bearer (Owner) | List digital entities (`handle`, `url`, `phone`, etc.) |
+| `POST` | `/api/v1/cases/{case_id}/entities` | Bearer (Owner) | Add user-confirmed digital entity |
+| `GET` | `/api/v1/cases/{case_id}/relationships` | Bearer (Owner) | Fetch nodes + edges for React Flow Attack-Chain Graph |
+| `POST` | `/api/v1/cases/{case_id}/relationships` | Bearer (Owner) | Manually create an edge (`confirmation_state = "confirmed"`) |
+| `PATCH` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Accept (`confirmed`), reject (`rejected`), or edit explanation of an AI-suggested link |
+| `DELETE` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Delete edge without deleting underlying incidents |
+
+### 2.9 AI Analysis Runs (`/cases/{case_id}/ai-runs`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases/{case_id}/ai-runs` | Bearer (Owner) | List recent AI jobs (`queued`, `running`, `completed`, `failed`) |
+| `POST` | `/api/v1/cases/{case_id}/ai-runs` | Bearer (Owner) + Active `ConsentReceipt` | Trigger bounded LangGraph workflow (`harassment_detection`, `attack_chain_suggest`, `report_draft`) |
+| `GET` | `/api/v1/cases/{case_id}/ai-runs/{run_id}` | Bearer (Owner) | Poll or retrieve validated AI findings, evidence spans, and uncertainty caveats |
+| `POST` | `/api/v1/cases/{case_id}/ai-runs/{run_id}/cancel` | Bearer (Owner) | Cancel queued/running AI job |
+
+**`POST /api/v1/cases/{case_id}/ai-runs` Request & Validated Response:**
+```json
+// Request (bounded excerpt <= 4000 chars, never whole files)
+{
+  "workflow_name": "harassment_detection",
+  "consent_receipt_id": "a12f...",
+  "input_language": "mixed",
+  "approved_excerpt": "Send 25,000 LKR tonight or I will post edited photos to your batch.",
+  "incident_id": "9f12..."
+}
+
+// 200 OK (Validated AI output)
+{
+  "run_id": "77b1...",
+  "status": "completed",
+  "model_provider": "gemini",
+  "model_version": "gemini-2.5-flash",
+  "findings": {
+    "observed_categories": ["coercion", "extortion_threat"],
+    "supporting_spans": [
+      {
+        "quote": "Send 25,000 LKR tonight or I will post edited photos to your batch.",
+        "reason": "Explicit financial demand coupled with threat of non-consensual distribution."
+      }
+    ],
+    "uncertainty_level": "medium",
+    "missing_context": [
+      "Sender account authenticity and full conversation history are not verified by text alone."
+    ],
+    "suggested_next_steps": [
+      "Preserve original screenshots in Encrypted Evidence Vault.",
+      "Review Sri Lanka CERT (101) and Police (119 / 109) reporting options."
+    ]
+  },
+  "validator_passed": true
+}
+```
+
+### 2.10 Reports & Dossier Preparation (`/cases/{case_id}/reports`)
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/cases/{case_id}/reports` | Bearer (Owner) | List drafted/exported report manifests |
+| `POST` | `/api/v1/cases/{case_id}/reports` | Bearer (Owner) | Create draft report with user-selected incidents & evidence IDs |
+| `PATCH` | `/api/v1/cases/{case_id}/reports/{report_id}` | Bearer (Owner) | Update selections, mark `limitations_acknowledged: true`, set `status: user_reviewed` |
+| `POST` | `/api/v1/cases/{case_id}/reports/{report_id}/export` | Bearer (Owner) | Generate exportable dossier + SHA-256 manifest (user downloads and submits manually; never auto-sent) |
+
+### 2.11 Trusted Circle, Notifications & Educational Resources
+| Method | Endpoint | Auth | Purpose |
+| :--- | :--- | :--- | :--- |
+| `GET/POST/PATCH/DELETE` | `/api/v1/trusted-contacts` | Bearer (Owner) | Manage encrypted contact aliases & mutual verification status |
+| `GET` | `/api/v1/notifications` | Bearer (Owner) | List neutral job/vault alerts |
+| `PATCH` | `/api/v1/notifications/{id}/read` | Bearer (Owner) | Mark notification read |
+| `GET` | `/api/v1/resources` | Public | Fetch trilingual (`en`/`si`/`ta`) Cyber Safety Academy lessons, Sri Lanka helplines, and verified legal directory |

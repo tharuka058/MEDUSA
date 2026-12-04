@@ -1,0 +1,101 @@
+# MEDUSA — LangGraph AI Engine Design
+
+**Orchestration Framework:** LangGraph (Python)  
+**Image & Text Preprocessing:** OpenCV + OCR (Tesseract / PaddleOCR in bounded worker)  
+**Trust Boundary:** Boundary B (Local Preprocessing) -> Boundary C (Consent-Gated External Model Provider)
+
+---
+
+## 1. Bounded Authority Principles
+
+In alignment with the MEDUSA safety specification and `NIST AI 600-1`:
+
+1. **Constrained Software Roles, Not Autonomous Agents:** Nodes in the LangGraph state machine have **no authority** to send messages, submit police/CERT reports, notify contacts, scrape external private accounts, or modify confirmed case records.
+2. **Human-in-the-Loop Approval:** Every AI finding is presented as a **reviewable suggestion** (`suggested`) alongside exact quoted evidence spans, explicit uncertainty, and missing-context warnings. Users accept, edit, or reject suggestions.
+3. **No Automated Accusations or Violence Predictions:** Models never declare a real person "guilty" or output numerical probabilities of physical harm/future violence. Severity summaries categorize observed content concerns only.
+4. **Graceful Offline / Quota Degradation:** If the external LLM fails, times out, or credits run out, local rule-based heuristics and all non-AI core workflows (capture, encryption, graph editing, dossier export) continue seamlessly.
+
+---
+
+## 2. LangGraph Workflow Architecture
+
+```mermaid
+flowchart TD
+    Start(["FastAPI Job Dispatch + Active ConsentReceipt"]) --> Privacy["1. Privacy Minimization Node (Strip Direct PII / Handles where unapproved)"]
+    Privacy --> Router{"2. Bounded Orchestrator (Route Modality, Enforce Token & Timeout Caps)"}
+
+    Router -->|"Harassment / Coercion Text"| Harass["3a. Multilingual Harassment Node (en / si / ta / mixed)"]
+    Router -->|"Attack-Chain Linking"| Intel["3b. Attack-Chain Intelligence Node (Rule Engine + Candidate Links)"]
+    Router -->|"Screenshot OCR Triage (Phase 2)"| OCR["3c. OpenCV + OCR Extraction Node (Untrusted Text Sandbox)"]
+    Router -->|"Report Draft Prep"| Draft["3d. Dossier Chronology Draft Node (Neutral Factual Summary)"]
+
+    Harass --> Validator["4. Output Validator Node (Pydantic Schema + Citation Check + Injection Guard)"]
+    Intel --> Validator
+    OCR --> Validator
+    Draft --> Validator
+
+    Validator -->|"Valid & Cited"| Return(["5. Return Findings + Uncertainty to User Review UI"])
+    Validator -->|"Schema Violation / Unsupported Claim / Injection"| Fallback(["Safe Fallback: Flag Discrepancy & Request Human Review"])
+```
+
+---
+
+## 3. Core Modular Workflows
+
+### 3.1 Workflow 1: Multilingual Harassment Detection (`harassment_detection` — MVP Must)
+- **Supported Languages:** English (`en`), Sinhala (`si`), Tamil (`ta`), and Singlish/Tanglish mixed inputs (`mixed`).
+- **Input:** User-approved text excerpt (`<= 4,000` chars) + optional user context + `ConsentReceipt`.
+- **Pipeline Steps:**
+  1. `privacy_minimizer`: Masks accidental phone numbers, national ID (NIC) patterns, bank accounts, and unrelated third-party emails before external call, recording reversible placeholder tags locally if needed.
+  2. `harassment_analyzer`: Evaluates content for harassment, coercion/extortion, impersonation threats, doxxing threats, or non-consensual sharing threats.
+  3. `output_validator`: Enforces that every detected category includes an **exact verbatim substring quote (`supporting_spans`)** present in the input text, an explicit `uncertainty_level` (`low` / `medium` / `high`), and `missing_context` notes.
+- **Evaluation Gate (Pre-Release):** Validated against >= 120 balanced synthetic/consented adult test cases (`en`, `si`, `ta`, `mixed`) targeting `precision >= 0.85` and `recall >= 0.80` per language with mixed-language errors reported separately.
+
+### 3.2 Workflow 2: Digital Abuse Attack-Chain Engine (`attack_chain_suggest` — MVP Must)
+- **Purpose:** Connects separate user-submitted `incidents` and `digital_entities` into candidate timeline links rendered in **React Flow**.
+- **Hybrid Design:**
+  - **Deterministic Rule Engine (Runs Locally / Always Available):** Matches normalized `identifier_hash` across incidents (e.g., same handle/URL in two incidents), chronological sequence (`occurred_at`), and escalation patterns (`impersonation -> unwanted_contact -> coercion`).
+  - **Optional LLM Explanation Enhancer (Consent-Gated):** Summarizes *why* the rule engine or cross-platform metadata suggests a relationship in plain Sinhala/Tamil/English, listing conflicting or missing timestamps.
+- **Strict Graph Edge Contract:** Every proposed edge carries:
+  - `provenance_source`: `"rule_engine"` or `"ai_suggested"`
+  - `confirmation_state`: `"suggested"` (requires user `confirmed` or `rejected`)
+  - `explanation`: Plain-language rationale + uncertainty note
+  - `supporting_entity_id` / event IDs
+
+### 3.3 Workflow 3: Evidence OCR & SafeShare Assist (`evidence_ocr_triage` — Phase 2 Should)
+- **Local OpenCV + OCR Worker:** Runs inside Boundary B/C container on temporary consented screenshot derivatives (never persisted to disk):
+  - OpenCV preprocessing (grayscale, adaptive thresholding, deskew) to improve Sinhala/Tamil/English OCR readability on compressed mobile screenshots.
+  - Extracts candidate handles, timestamps, and bounding boxes for **OCR-assisted redaction** in SafeShare.
+  - Because OCR can miss identifiers or misread stylized fonts, the UI mandates **human review before SafeShare export**.
+
+### 3.4 Workflow 4: Report Preparation Assistant (`report_draft` — MVP Must)
+- **Purpose:** Formats user-confirmed incidents, confirmed graph links, and `evidence_metadata` SHA-256 manifests into an editable, neutral chronological summary tailored for Sri Lanka CERT (`101`), platform moderation forms, or police preparation (`119` / `109`).
+- **Mandatory Guardrails:**
+  - Explicitly labels `observations` vs `ai_suggestions`.
+  - Appends standard limitations notice: *"Timestamps may reflect device clocks; SHA-256 hashes prove integrity since capture, not legal authorship or admissibility."*
+  - **Never auto-submits** to any external agency or platform.
+
+---
+
+## 4. Prompt Injection Defense & Output Validator
+
+All uploaded conversations, OCR text, and user-pasted URLs are treated strictly as **untrusted data**:
+
+1. **Structural Isolation:** System instructions specify role boundaries; untrusted text is isolated inside `<untrusted_excerpt>...</untrusted_excerpt>` delimiters.
+2. **Zero Tool Access on Analysis Nodes:** Specialist analysis nodes cannot invoke HTTP tools, database writes, email/SMS dispatchers, or file I/O.
+3. **Deterministic Python Validator (`OutputValidator`):**
+   - Validates strict Pydantic schema (`HarassmentAnalysisOutput`, `RelationshipSuggestionOutput`, `ReportDraftOutput`).
+   - Verifies every `supporting_spans[].quote` is an actual substring of the minimized input (rejects hallucinated quotes).
+   - Rejects outputs containing prohibited phrasing (e.g., legal guilt verdicts, future violence probability numbers, or imperative system commands).
+   - If agents/models disagree or validator fails twice, returns a structured `review_required` state rather than fabricating certainty.
+
+---
+
+## 5. Cost, Latency & Failure Bounds
+
+| Control | MVP Limit | Behavior on Limit / Failure |
+| :--- | :--- | :--- |
+| Max Input Excerpt | `4,000` characters per run | `413 PAYLOAD_TOO_LARGE` with client-side chunk guidance |
+| Node Timeout | `20 seconds` per LLM step, max `1` retry | Job marked `failed` (`AI_PROVIDER_UNAVAILABLE`), local rules remain usable |
+| Daily Case Quota | Configurable `MAX_AI_RUNS_PER_DAY` (e.g., `25`) | Clear banner: cloud analysis paused; local vault/graph/report editing unaffected |
+| Experimental Models | Image Deepfake Screening (`Phase 3 Could`) | Disabled by default behind feature flag until benchmarked (`>=` target accuracy) |
