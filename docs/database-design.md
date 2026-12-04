@@ -154,6 +154,7 @@
 | :--- | :--- | :--- | :--- |
 | `incident_id` | `UUID` | `PK (composite), FK -> incidents(id) ON DELETE CASCADE` | Linked incident |
 | `evidence_id` | `UUID` | `PK (composite), FK -> evidence_metadata(id) ON DELETE CASCADE` | Linked evidence metadata |
+| `case_id` | `UUID` | `NOT NULL`, included in both scoped foreign keys | Case shared by the incident and evidence |
 | `owner_user_id` | `UUID` | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | Owner user ID for RLS |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT now()` | Link timestamp |
 
@@ -181,7 +182,7 @@
 | `id` | `UUID` | `PK, DEFAULT gen_random_uuid()` | Run ID |
 | `case_id` | `UUID` | `NOT NULL, FK -> cases(id) ON DELETE CASCADE` | Parent case |
 | `owner_user_id` | `UUID` | `NOT NULL, FK -> users(id) ON DELETE CASCADE` | Owner user ID |
-| `consent_receipt_id` | `UUID` | `NOT NULL, FK -> consent_receipts(id) ON DELETE RESTRICT` | Mandatory consent receipt authorizing run |
+| `consent_receipt_id` | `UUID` | `NOT NULL`, same-owner foreign key with `NO ACTION` | Active consent is required for creation and execution writes |
 | `workflow_name` | `VARCHAR(64)` | `NOT NULL` | `harassment_detection`, `attack_chain_suggest`, `evidence_ocr_triage`, `report_draft` |
 | `input_language` | `VARCHAR(8)` | `NOT NULL, CHECK (input_language IN ('en','si','ta','mixed'))` | Requested language mode |
 | `status` | `VARCHAR(20)` | `NOT NULL, DEFAULT 'queued', CHECK (status IN ('queued','running','completed','failed','cancelled'))` | Explicit job state for Safety Alerts |
@@ -274,6 +275,10 @@
 ---
 
 ## 4. Indexing, Constraints & Deletion Policies
+
+Phase 0 enforces owner and case consistency for child records, evidence links, and graph edges using composite foreign keys. `incident_evidence_links.case_id` is required and is backfilled during migration. Report selection arrays are checked when written. Deleting an individual incident or evidence item can leave an old ID in a saved report. Future report reads and exports must resolve current records and handle missing items.
+
+AI run writes require a granted, unrevoked receipt matching the user, case (or an account-wide receipt), workflow scope, and disclosed provider. Consent fields are immutable aside from initial revocation. Existing history is preserved on revocation. The future worker must also check consent at dispatch before sending data externally.
 
 ### Key Performance & Security Indexes
 - `idx_auth_sessions_user_active` on `auth_sessions (user_id, expires_at) WHERE revoked_at IS NULL`

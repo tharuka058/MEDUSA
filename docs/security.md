@@ -58,6 +58,8 @@
 
 ## 4. Database & API Hardening
 
+Phase 0 implements forced RLS, restricted database grants, cross-record ownership constraints, and AI consent checks at database writes. Transaction-local RLS settings are trusted server context. They depend on future request authentication and do not protect against arbitrary SQL execution with the runtime credential. The controls for authenticated HTTP requests below are Phase 1 requirements.
+
 - **SQL Injection Prevention:** Exclusively SQLAlchemy 2.0 ORM and bound parameters; raw string-concatenated SQL is forbidden and checked in CI.
 - **Rate Limiting:** Redis/in-memory sliding window limiter on `/auth/*` (`5–10/min`), `/ai-runs` (`10/hour` per user + daily token/cost cap), and global IP limits.
 - **Server-Side Authorization + PostgreSQL RLS:** Every private query executes inside a transaction with `SET LOCAL app.current_user_id = :uid`, backed by `FORCE ROW LEVEL SECURITY` policies so even a bug in a repository filter cannot cross tenant boundaries.

@@ -1,11 +1,14 @@
 # MEDUSA — Versioned REST API Contract
 
 **Base Path:** `/api/v1`  
-**Framework:** FastAPI + Pydantic v2 (OpenAPI 3.1 / Swagger UI at `/api/v1/docs` in dev only)  
+**Framework:** FastAPI + Pydantic v2 (OpenAPI 3.1 at `/api/v1/openapi.json` / Swagger UI at `/api/v1/docs` in development)
+
 **Content-Type:** `application/json` (UTF-8)  
 **Authorization:** Short-lived Bearer JWT Access Token (`Authorization: Bearer <token>`) + `HttpOnly; Secure; SameSite=Lax` Refresh Cookie
 
 ---
+
+Phase 0 implements the health endpoint. The remaining endpoints and shared middleware below define the target contract.
 
 ## 1. Cross-Cutting Standards
 
@@ -67,7 +70,7 @@ Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/.
 ### 2.1 Health & System (`/health`)
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/health` | Public | Liveness & DB readiness check (no secret or version leakage) |
+| `GET` | `/api/v1/health` | Public | Readiness returns 200 for the expected schema under the restricted role, or 503 with `DATABASE_NOT_READY`. |
 
 ### 2.2 Authentication (`/auth`)
 | Method | Endpoint | Auth | Rate Limit | Purpose |

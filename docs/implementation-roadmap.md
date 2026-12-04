@@ -15,6 +15,8 @@ Inspection of `frontend/` confirms the existing UI runs on **Vite 8 + React 19 +
 
 ## 2. Phase Breakdown & Dependencies
 
+Phase 0 covers database integrity and the development runtime. The frontend remains a demo. Phase 1 starts with authenticated case and incident workflows. See the [deployment plan](deployment-plan.md) for setup and database verification.
+
 ```mermaid
 flowchart LR
     P0["Phase 0: Infra & DB Foundation (PostgreSQL + Alembic + RLS)"] --> P1["Phase 1: Auth, Consent & Core Case APIs (FastAPI + Argon2id + JWT)"]
@@ -32,7 +34,7 @@ flowchart LR
 ### Stage 1 — Database & Migration Foundation (`database/` & `backend/`)
 - Configure PostgreSQL 16 Docker service with `citext` and `pgcrypto` extensions.
 - Implement SQLAlchemy 2.0 async models for all 17 normalized tables.
-- Create initial Alembic migration (`0001_initial_schema.py`) + PostgreSQL RLS policy SQL (`0002_rls_policies.sql`) + trilingual seed script for `educational_resources` (Sri Lanka helplines `119`, `109`, `101`, `1938`, `1929`, `1990` & offline academy lessons).
+- Maintain the Alembic schema, RLS, and integrity revisions (`0001` through `0003`) and the fictional seed script for `educational_resources` (Sri Lanka helplines `119`, `109`, `101`, `1938`, `1929`, `1990` & offline academy lessons).
 - Update `.env.example` to remove unused Supabase placeholders and add PostgreSQL, JWT, Argon2id, and LangGraph settings.
 
 ### Stage 2 — Authentication, Security Middleware & Core Case APIs (`backend/`)

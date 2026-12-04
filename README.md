@@ -34,10 +34,10 @@ Women and marginalized individuals face escalating risks of technology-facilitat
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | Next.js, TypeScript, Tailwind CSS, React Flow, PWA |
+| **Frontend** | Vite, React 19, TypeScript, Tailwind CSS |
 | **Backend** | FastAPI, Python, REST APIs |
 | **AI Engine** | LangGraph, AI Agents, Digital Abuse Analysis Pipelines |
-| **Database** | Supabase PostgreSQL, Row-Level Security (RLS), SQL Migrations |
+| **Database** | PostgreSQL 16, SQLAlchemy 2.0, Alembic, row-level security (RLS) |
 | **Testing** | Functional, Integration, and Security Testing Suites |
 
 ---
@@ -46,10 +46,10 @@ Women and marginalized individuals face escalating risks of technology-facilitat
 
 ```text
 MEDUSA/
-├── frontend/       # Next.js, TypeScript, Tailwind CSS, React Flow, and PWA
+├── frontend/       # Vite, React 19, TypeScript, and Tailwind CSS
 ├── backend/        # FastAPI, Python, and REST APIs
 ├── ai-engine/      # LangGraph, AI agents, and digital abuse analysis
-├── database/       # Supabase PostgreSQL schemas, migrations, policies, and seeds
+├── database/       # PostgreSQL migrations, policies, and fictional seeds
 ├── docs/           # Project documentation, API specs, security, and architecture
 ├── design/         # UI/UX designs, wireframes, logos, branding, and assets
 ├── tests/          # Functional, integration, and security testing
@@ -60,10 +60,19 @@ MEDUSA/
 
 ---
 
-## Getting Started (Configuration)
+## Phase 0 setup
 
-1. Copy `.env.example` to `.env` (and service-specific `.env.local` files as needed) once development modules are initialized.
-2. Fill in the required environment placeholders locally. **Never commit `.env` files, API keys, or sensitive evidence data.**
+The frontend is a demo. The backend currently exposes database readiness, while the database contains the Phase 0 schema and ownership policies.
+
+Copy `.env.example` to `.env` if needed and set separate PostgreSQL passwords. Keep `.env`, keys, and evidence out of Git.
+
+```powershell
+docker compose up -d --build --wait backend
+docker compose run --rm migrate python /app/database/seeds/seed_demo.py
+docker compose up -d frontend
+```
+
+See the [deployment plan](docs/deployment-plan.md) for database ports, migrations, and tests.
 
 ---
 

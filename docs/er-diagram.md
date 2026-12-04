@@ -116,6 +116,7 @@ erDiagram
     incident_evidence_links {
         uuid incident_id PK, FK
         uuid evidence_id PK, FK
+        uuid case_id FK
         uuid owner_user_id FK
     }
 
@@ -216,4 +217,4 @@ erDiagram
 
 - **No Unencrypted Evidence Storage:** `evidence_metadata` records only cryptographic digests (`sha256_hash`), encryption metadata (`encryption_alg`, `encryption_iv_b64`), and local IndexedDB references (`local_vault_key_ref`). Plaintext binary media never resides in PostgreSQL.
 - **User Authority on Relationships:** Every `incident_relationships` edge links two `incidents` in the same `case_id` and records `provenance_source` (`user_created`, `rule_engine`, `ai_suggested`) and `confirmation_state` (`suggested`, `confirmed`, `rejected`). Rejecting a link never deletes the underlying incidents or evidence.
-- **Consent Gate on AI:** `ai_analysis_runs` enforces a non-null `consent_receipt_id` foreign key (`ON DELETE RESTRICT`) so no AI analysis job can persist without an explicit, active user consent record.
+- **Consent Gate on AI:** `ai_analysis_runs` enforces a same-owner foreign key and a trigger that checks case, scope, provider, and active consent on writes. Revocation preserves run history and blocks subsequent start and completion writes.

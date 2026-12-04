@@ -3,7 +3,7 @@
 **Project:** MEDUSA — Intelligent Digital Protection for Women  
 **Team:** Code Hunters, Faculty of Engineering, University of Peradeniya  
 **Hackathon:** NEXT HER 2026 Buildathon  
-**Status:** Architecture & Planning Specification (Pre-Implementation)
+**Status:** Phase 0 implementation and target architecture
 
 ---
 
@@ -19,7 +19,7 @@ The architecture replaces managed BaaS platforms (such as Supabase or Firebase) 
 
 ---
 
-## 2. Phase 1 Analysis — Existing Codebase Inventory
+## 2. Repository Inventory
 
 ### 2.1 Actual Repository State (`D:\MEDUSA`)
 
@@ -28,11 +28,11 @@ Inspection of `D:\MEDUSA` shows:
 | Path | Current State | Notes |
 | :--- | :--- | :--- |
 | `frontend/` | **Implemented UI Prototype** | Built with **Vite 8.4.1, React 19, React Router 7.18.7, Tailwind CSS v4, TypeScript 5.7** (`medusa-frontend` in `frontend/package.json`). Preserves the pink/burgundy design system (`frontend/src/index.css`) and trilingual (`en`/`si`/`ta`) + light/dark mode (`RootLayout` + `PreferencesContext`). |
-| `backend/` | Directory scaffold only (`.gitkeep`) | Target home for FastAPI, SQLAlchemy 2.0, Alembic, Pydantic, Argon2id/JWT services. |
+| `backend/` | Phase 0 foundation | FastAPI readiness, SQLAlchemy models, and a transaction-local RLS helper. |
 | `ai-engine/` | Directory scaffold only (`.gitkeep`) | Target home for LangGraph graphs, bounded agents, OpenCV/OCR processors, and schema validators. |
-| `database/` | Directory scaffold only (`.gitkeep`) | Target home for PostgreSQL DDL, Alembic migrations, RLS policies, and seed scripts. |
-| `tests/` | Directory scaffold only (`.gitkeep`) | Target home for Pytest (unit/integration/security) and Playwright E2E suites. |
-| `docs/` | Proposal PDF + folder scaffolds | Contains `MEDUSA_NEXT_HER_Expanded_Proposal.pdf` and `api/`, `architecture/`, `security/`. |
+| `database/` | Phase 0 foundation | PostgreSQL 16, Alembic, RLS, ownership and consent constraints, and fictional seeds. |
+| `tests/` | Database integration and security tests | Pytest covers the schema, readiness, RLS, ownership, and consent. Playwright is planned. |
+| `docs/` | Proposal and architecture documents | The PDF records the original proposal. The roadmap and API contract define the current stack and planned endpoints. |
 
 > **Approved Frontend Stack Alignment:**  
 > The existing UI in `frontend/` is built on **Vite 8 + React 19 + React Router 7 + Tailwind CSS v4 + TypeScript**, preserving the pink/burgundy design system (`frontend/src/index.css`), animations, responsiveness, and trilingual state (`frontend/src/app/routes.tsx`). Rather than migrating to Next.js, MEDUSA retains this Vite + React 19 application and incrementally integrates **React Flow** (`@xyflow/react`), **IndexedDB** (`idb`), **Web Crypto API** (`AES-256-GCM` + `SHA-256`), and **PWA offline caching** (`vite-plugin-pwa`) directly against the FastAPI REST API.
@@ -44,11 +44,11 @@ Inspection of `frontend/src/app/routes.tsx` identified the following UI surfaces
 | Route | Component | Current Mock Data / Interactions | Required Backend / Client Services |
 | :--- | :--- | :--- | :--- |
 | `/` | `Landing` | Hero, 4 protection pillars (`Spot`, `Understand`, `Save`, `Recover`), 3 preview cards, language (`en`/`si`/`ta`), light/dark toggle | `UserPreferences` sync (when signed in), public static/cached content |
-| `/app` | `Dashboard` | Sample stats (`3` incident reports, `28` evidence items, `2` pending review, `4` trusted contacts), 7/30-day activity chart, recent timeline, 3 recommendations | `GET /cases/{id}/summary`, `GET /notifications`, `GET /incidents`, `GET /trusted-contacts` |
-| `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /ai/analyze` (consent-gated), `GET /ai/runs` |
-| `/app/attack-chain` | `AttackChain` | 5 static `attackNodes`, SVG edge curve, stage selector, `Stage N intelligence` side panel, `Export intelligence` button | **React Flow** interactive canvas + `GET/POST/PATCH /cases/{id}/relationships`, `POST /ai/attack-chain/suggest` |
+| `/app` | `Dashboard` | Sample stats (`3` incident reports, `28` evidence items, `2` pending review, `4` trusted contacts), 7/30-day activity chart, recent timeline, 3 recommendations | `GET /cases/{case_id}`, `GET /notifications`, `GET /cases/{case_id}/incidents`, `GET /trusted-contacts` |
+| `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /cases/{case_id}/ai-runs` and run status |
+| `/app/attack-chain` | `AttackChain` | 5 static `attackNodes`, SVG edge curve, stage selector, `Stage N intelligence` side panel, `Export intelligence` button | **React Flow** interactive canvas + `GET/POST/PATCH /cases/{id}/relationships`, `POST /cases/{case_id}/ai-runs` with `attack_chain_suggest` |
 | `/app/vault` | `Vault` | Lock/Unlock preview toggle, search box, filter pills (`All items`, `Images`, `Messages`, `Audio`), 4 sample `EV-0028`..`EV-0025` cards | **IndexedDB** AES-256-GCM vault + `POST/GET/DELETE /cases/{id}/evidence`, SHA-256 manifest verification |
-| `/app/recovery` | `Recovery` | Mood check-in (`Overwhelmed`, `Uncertain`, `Steady`, `Stronger`), safety plan `60%` progress, support circle (`LK`, `MN`), legal guidance checklist, support CTA | `GET/PATCH /cases/{id}/safety-plan`, `GET/POST/DELETE /trusted-contacts`, `GET /resources` (offline cached) |
+| `/app/recovery` | `Recovery` | Mood check-in (`Overwhelmed`, `Uncertain`, `Steady`, `Stronger`), safety plan `60%` progress, support circle (`LK`, `MN`), legal guidance checklist, support CTA | `GET/PATCH /cases/{case_id}` for safety plan progress, `GET/POST/DELETE /trusted-contacts`, `GET /resources` (offline cached) |
 | `/app/module/:slug` | `ModulePage` | 14 Protection Suite routes (`identity-shield` through `settings`) sharing generic preview template | Phased binding: MVP wires core modules (`incident-log`, `trusted-circle`, `legal-resources`, `learning-hub`, `settings`); Phase 2/3 wires remaining modules |
 
 ---
