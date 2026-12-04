@@ -70,6 +70,11 @@ class AIAnalysisRun(Base):
     __tablename__ = "ai_analysis_runs"
 
     __table_args__ = (
+        Index("idx_ai_analysis_runs_incident", "incident_id"),
+        ForeignKeyConstraint(
+            ["incident_id", "case_id", "owner_user_id"], ["incidents.id", "incidents.case_id", "incidents.owner_user_id"],
+            name="fk_ai_analysis_runs_incident_scope", ondelete="CASCADE",
+        ),
         UniqueConstraint("id", "case_id", "owner_user_id", name="uq_ai_analysis_runs_scope"),
         UniqueConstraint("id", "owner_user_id", name="uq_ai_analysis_runs_owner"),
         ForeignKeyConstraint(
@@ -103,6 +108,7 @@ class AIAnalysisRun(Base):
         PG_UUID(as_uuid=True), nullable=False
     )
     workflow_name: Mapped[str] = mapped_column(String(64), nullable=False)
+    incident_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     input_language: Mapped[str] = mapped_column(String(8), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'queued'"))
     model_provider: Mapped[str] = mapped_column(String(48), nullable=False)

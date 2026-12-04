@@ -16,7 +16,7 @@ from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
 
-SCHEMA_REVISION = "0005_analysis_review"
+SCHEMA_REVISION = "0006_attack_chain"
 settings = get_settings()
 development = settings.app_env == "development"
 app = FastAPI(

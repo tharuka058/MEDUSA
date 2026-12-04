@@ -54,6 +54,7 @@ class Case(Base):
     safety_plan_progress: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
+    chain_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
@@ -119,6 +120,12 @@ class DigitalEntity(Base):
     __tablename__ = "digital_entities"
 
     __table_args__ = (
+        UniqueConstraint("incident_id", "identifier_hash", name="uq_digital_entities_observation"),
+        Index("idx_digital_entities_incident", "incident_id"),
+        ForeignKeyConstraint(
+            ["incident_id", "case_id", "owner_user_id"], ["incidents.id", "incidents.case_id", "incidents.owner_user_id"],
+            name="fk_digital_entities_incident_scope", ondelete="CASCADE",
+        ),
         UniqueConstraint("id", "case_id", "owner_user_id", name="uq_digital_entities_scope"),
         ForeignKeyConstraint(
             ["case_id", "owner_user_id"],
@@ -145,6 +152,7 @@ class DigitalEntity(Base):
         PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    incident_id: Mapped[UUID | None] = mapped_column(PG_UUID(as_uuid=True), nullable=True)
     identifier_hash: Mapped[str] = mapped_column(String(128), nullable=False)
     display_label: Mapped[str] = mapped_column(String(180), nullable=False)
     platform: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -248,6 +256,7 @@ class IncidentRelationship(Base):
     __tablename__ = "incident_relationships"
 
     __table_args__ = (
+        UniqueConstraint("case_id", "dedupe_key", name="uq_relationships_case_pair"),
         ForeignKeyConstraint(
             ["case_id", "owner_user_id"],
             ["cases.id", "cases.owner_user_id"],
@@ -303,6 +312,12 @@ class IncidentRelationship(Base):
     relationship_type: Mapped[str] = mapped_column(String(48), nullable=False)
     provenance_source: Mapped[str] = mapped_column(String(24), nullable=False)
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    supporting_records: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    dedupe_key: Mapped[str | None] = mapped_column(String(80))
+    rule_version: Mapped[str | None] = mapped_column(String(48))
+    workflow_version: Mapped[str | None] = mapped_column(String(48))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     supporting_entity_id: Mapped[UUID | None] = mapped_column(
         PG_UUID(as_uuid=True), ForeignKey("digital_entities.id", ondelete="SET NULL"), nullable=True
     )
