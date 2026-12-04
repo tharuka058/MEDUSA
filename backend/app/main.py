@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.analysis import router as analysis_router
+from app.api.v1.advanced import router as advanced_router
 from app.api.v1.attack_chain import router as attack_chain_router
 from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
@@ -18,12 +19,13 @@ from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
 
-SCHEMA_REVISION = "0007_reporting_recovery"
+SCHEMA_REVISION = "0008_advanced_detection"
 settings = get_settings()
 development = settings.app_env == "development"
 app = FastAPI(
     title="MEDUSA API",
     version="0.1.0",
+    telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
     docs_url="/api/v1/docs" if development else None,
     redoc_url=None,
     openapi_url="/api/v1/openapi.json" if development else None,
@@ -33,6 +35,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(core_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
 app.include_router(analysis_router, prefix="/api/v1")
+app.include_router(advanced_router, prefix="/api/v1")
 app.include_router(attack_chain_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
 

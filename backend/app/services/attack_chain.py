@@ -11,6 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from medusa_ai.attack_chain import MAX_INCIDENTS, Snapshot, Incident as Indicator, pair_key
 from medusa_ai.rules import EXPLANATIONS
+from medusa_ai.advanced import LABELS
 
 from app.core.errors import ApiError
 from app.models import AIAnalysisRun, Case, DigitalEntity, EvidenceMetadata, Incident, IncidentEvidenceLink, IncidentRelationship
@@ -42,7 +43,7 @@ async def records(db, owner, case_id, *, lock=False):
     evidence_rows = await bounded(db, scoped(EvidenceMetadata, owner, case_id).order_by(EvidenceMetadata.id), 1000)
     links = await bounded(db, scoped(IncidentEvidenceLink, owner, case_id), 2000)
     runs = await bounded(db, scoped(AIAnalysisRun, owner, case_id).where(
-        AIAnalysisRun.workflow_name == "harassment_detection", AIAnalysisRun.status == "completed",
+        AIAnalysisRun.workflow_name.in_(("harassment_detection", *LABELS)), AIAnalysisRun.status == "completed",
         AIAnalysisRun.incident_id.is_not(None),
     ).order_by(AIAnalysisRun.created_at, AIAnalysisRun.id), 1000)
     relationships = await bounded(db, scoped(IncidentRelationship, owner, case_id).order_by(
@@ -57,7 +58,7 @@ def confirmed_categories(run):
     categories = []
     for decision in run.review_json.get("decisions", []):
         label = {"accepted": "category", "edited": "replacement_category"}.get(decision.get("status"))
-        if label and decision.get(label) in EXPLANATIONS:
+        if label and decision.get(label) in LABELS.get(run.workflow_name, EXPLANATIONS):
             categories.append(decision[label])
     return list(dict.fromkeys(categories))
 
@@ -76,6 +77,8 @@ def make_snapshot(rows, owner, case_id):
         if entity.incident_id and entity.source_type == "user_confirmed":
             identifiers[entity.incident_id][entity.identifier_hash] = str(entity.id)
     for run in runs:
+        if run.workflow_name != "harassment_detection":
+            continue
         for category in confirmed_categories(run):
             reviewed[run.incident_id][category] = str(run.id)
     evidence = evidence_by_incident(links)
