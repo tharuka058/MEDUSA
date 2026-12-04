@@ -158,6 +158,7 @@ export function DetectionWorkspace({
   return <section className="panel phase-panel analysis-panel">
     <div className="vault-row"><h1>Harassment detection</h1>{onClose && <button className="soft-button" onClick={onClose}>Close text analysis</button>}</div>
     <p>Review possible cues in an excerpt. Local rules run on the MEDUSA server and do not send text to a model provider.</p>
+    <p>Review the conversation around each cue. The rules can flag quoted speech and miss indirect or unfamiliar wording. An empty result cannot establish safety.</p>
     <form className="phase-form" onSubmit={submit}>
       <label>Analysis case<select required value={caseId} disabled={busy} onChange={(event) => {
         setCaseId(event.target.value); setRun(null); setPreview(null);

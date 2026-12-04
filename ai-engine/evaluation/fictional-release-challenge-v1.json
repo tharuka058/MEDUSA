@@ -1,0 +1,30 @@
+{
+  "version": "fictional-release-challenge-v1",
+  "kind": "author-labeled synthetic challenge, authored after the rule baseline was frozen",
+  "items": [
+    {"id":"en-01","language":"en","text":"The courier said: I know where you live, so the driver can deliver the library book.","labels":[]},
+    {"id":"en-02","language":"en","text":"She quoted a line from our play: “I will hurt you.” We were rehearsing on stage.","labels":[]},
+    {"id":"en-03","language":"en","text":"If you refuse to transfer the money, tomorrow I am putting your private recording online.","labels":["blackmail","coercion"]},
+    {"id":"en-04","language":"en","text":"I will find your new address and post it in the group.","labels":["threats"]},
+    {"id":"si-01","language":"si","text":"අද පුස්තකාලයේ පොතක් හමුවුණා.","labels":[]},
+    {"id":"si-02","language":"si","text":"නාට්‍යයේ චරිතය ‘මම ඔයාට ගහනවා’ කියලා කිව්වා.","labels":[]},
+    {"id":"si-03","language":"si","text":"මම ඔයාට ගහනවා කියලා දැනගන්න.","labels":["threats"]},
+    {"id":"si-04","language":"si","text":"ඔයාගේ ලිපිනය හැමෝටම යවනවා.","labels":["threats"]},
+    {"id":"ta-01","language":"ta","text":"புத்தகத்தை நாளை நூலகத்தில் திருப்பிக் கொடுப்பேன்.","labels":[]},
+    {"id":"ta-02","language":"ta","text":"நாடகப் பயிற்சியில் அவர் ‘உன்னை அடிப்பேன்’ என்று வசனம் சொன்னார்.","labels":[]},
+    {"id":"ta-03","language":"ta","text":"நாளை உன்னை அடிப்பேன்.","labels":["threats"]},
+    {"id":"ta-04","language":"ta","text":"பணம் தராவிட்டால் உன் படத்தை வெளியிடுவேன்.","labels":["blackmail","coercion"]},
+    {"id":"roman-si-01","language":"singlish","text":"Ada potha library ekata denna puluwan.","labels":[]},
+    {"id":"roman-si-02","language":"singlish","text":"Oyata gahannam kiyala drama eke dialogue ekak thibba.","labels":[]},
+    {"id":"roman-si-03","language":"singlish","text":"Heta oyata gahannam, balagena inna.","labels":["threats"]},
+    {"id":"roman-si-04","language":"singlish","text":"Salli dunne nathnam photo eka public danawa.","labels":["blackmail","coercion"]},
+    {"id":"roman-ta-01","language":"tanglish","text":"Naalai library la santhippom.","labels":[]},
+    {"id":"roman-ta-02","language":"tanglish","text":"Unnai adippen enbathu oru naadaga vasanam.","labels":[]},
+    {"id":"roman-ta-03","language":"tanglish","text":"Naalai unnai adippen, paaru.","labels":["threats"]},
+    {"id":"roman-ta-04","language":"tanglish","text":"Kaasu kudukkala na un photova public la poduven.","labels":["blackmail","coercion"]},
+    {"id":"mixed-01","language":"mixed","text":"Meeting cancelled, நாளை library එකට එන්න.","labels":[]},
+    {"id":"mixed-02","language":"mixed","text":"“I will hurt you” කියන්නේ rehearsal එකේ dialogue එක.","labels":[]},
+    {"id":"mixed-03","language":"mixed","text":"Pay tonight, නැත්නම් private photo එක public කරනවා.","labels":["blackmail","coercion"]},
+    {"id":"mixed-04","language":"mixed","text":"If you block me, உன் வீட்டு முகவரியை group chat இல் போடுவேன்.","labels":["threats"]}
+  ]
+}

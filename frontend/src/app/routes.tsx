@@ -10,7 +10,6 @@ import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import { ExposureResponse, Firewall, PrivacyAudit } from "../features/prevention/Prevention";
-import { RecoveryWorkspace, ResourcesWorkspace, TrustedCircle } from "../features/reporting/SupportWorkspaces";
 import {
   createBrowserRouter,
   Link,
@@ -25,6 +24,10 @@ const AdvancedWorkspace = lazy(() => import("../features/advanced/AdvancedWorksp
 const ReportingWorkspace = lazy(() => import("../features/reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
 const OfflineWorkspace = lazy(() => import("../features/offline/OfflineWorkspace").then((module) => ({ default: module.OfflineWorkspace })));
 const Academy = lazy(() => import("../features/prevention/Academy").then((module) => ({ default: module.Academy })));
+
+const RecoveryWorkspace = lazy(() => import("../features/reporting/SupportWorkspaces").then((module) => ({ default: module.RecoveryWorkspace })));
+const ResourcesWorkspace = lazy(() => import("../features/reporting/SupportWorkspaces").then((module) => ({ default: module.ResourcesWorkspace })));
+const TrustedCircle = lazy(() => import("../features/reporting/SupportWorkspaces").then((module) => ({ default: module.TrustedCircle })));
 
 type Theme = "light" | "dark";
 
@@ -328,10 +331,6 @@ function PageHeader({ eyebrow, title, text, actions }: { eyebrow?: string; title
   return <div className="page-header"><div>{eyebrow && <span className="page-eyebrow">{eyebrow}</span>}<h1>{title}</h1><p>{text}</p></div>{actions && <div className="page-actions">{actions}</div>}</div>;
 }
 
-function Stat({ icon, label, value, note, tone = "pink" }: { icon: IconName; label: string; value: string; note: string; tone?: string }) {
-  return <article className="stat-card"><span className={`stat-icon ${tone}`}><Icon name={icon}/></span><div><p>{label}</p><strong>{value}</strong><small>{note}</small></div></article>;
-}
-
 function Detection() {
   return <div className="page">
     <Link className="soft-button" to="/app/module/conversation-patterns">Analyze conversation patterns</Link>
@@ -363,10 +362,8 @@ function ModulePage() {
   if (slug === "learning-hub") return <Academy />;
   if (slug === "exposure-response") return <ExposureResponse />;
   return <div className="page module-page">
-    <PageHeader eyebrow="MEDUSA Protection Suite" title={module.label} text={`See how ${module.label} can help you.`} actions={<button className="button small"><Icon name="spark" size={17}/>Preview check</button>}/>
-    <div className="module-hero"><div className="module-symbol"><Icon name={module.icon} size={38}/><i/><i/></div><div><span className="live-pill"><i/>Feature demonstration</span><h2>Explore {module.label.toLowerCase()}.</h2><p>See your signals. Understand the risk. Choose a clear next step.</p><button className="soft-button">View feature details <Icon name="arrow" size={15}/></button></div></div>
-    <div className="stat-grid"><Stat icon="shield" label="Feature status" value="Preview" note="Concept interface"/><Stat icon="activity" label="Sample signals" value="1,284" note="Illustrative data" tone="rose"/><Stat icon="check" label="Example actions" value="0" note="Demonstration" tone="soft"/></div>
-    <div className="panel empty-insight"><span><Icon name="spark" size={24}/></span><div><span className="page-eyebrow">MEDUSA AI insight</span><h2>Clear steps. No confusion.</h2><p>MEDUSA turns complex signals into short, useful guidance.</p></div></div>
+    <PageHeader eyebrow="Feature demonstration" title={module.label} text="This concept is reserved for future work." />
+    <Link className="button small" to="/app">Return to dashboard <Icon name="arrow" size={15}/></Link>
   </div>;
 }
 
