@@ -7,6 +7,18 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
 export default defineConfig({
+  preview: {
+    proxy: {
+      '/api/v1': { target: process.env.MEDUSA_PREVIEW_API_TARGET ?? 'http://127.0.0.1:8000', changeOrigin: true },
+    },
+    headers: {
+      'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000; worker-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    },
+  },
   plugins: [react(), tailwindcss(), {
     name: 'medusa-offline-shell',
     apply: 'build',

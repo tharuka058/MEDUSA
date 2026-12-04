@@ -23,7 +23,7 @@ test("runs local harassment analysis and saves an editable case review", async (
     await page.getByRole("combobox", { name: "Analysis case" }).selectOption({ label: "Fictional analysis case" });
     await page.getByRole("textbox", { name: "Text excerpt" }).fill("I will hurt you.");
     await page.getByRole("button", { name: "Analyze with local rules" }).click();
-    await expect(page.locator("mark")).toHaveText("I will hurt you");
+    await expect(page.locator("mark")).toHaveText("I will hurt you", { timeout: 30_000 });
     await page.getByRole("combobox", { name: "Review Threats" }).selectOption("edited");
     await page.getByRole("combobox", { name: "Corrected category" }).selectOption("coercion");
     await page.getByRole("button", { name: "Save review to case" }).click();

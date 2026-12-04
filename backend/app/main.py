@@ -1,6 +1,7 @@
 """MEDUSA ASGI application."""
 
 import logging
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,13 +20,17 @@ from app.api.v1.prevention import router as prevention_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
+from app.core.request_limits import RequestLimits
 
 SCHEMA_REVISION = "0009_prevention"
 settings = get_settings()
 development = settings.app_env == "development"
+allowed_hosts = {"localhost", "127.0.0.1", "::1", "backend", "testserver"} | {
+    urlsplit(origin).hostname for origin in settings.allowed_origins
+}
 app = FastAPI(
     title="MEDUSA API",
-    version="0.1.0",
+    version="0.9.0",
     telemetry={"tracing": False, "metrics": False, "logs": False, "auto_configure": False},
     docs_url="/api/v1/docs" if development else None,
     redoc_url=None,
@@ -40,17 +45,29 @@ app.include_router(advanced_router, prefix="/api/v1")
 app.include_router(attack_chain_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
 app.include_router(prevention_router, prefix="/api/v1")
+app.add_middleware(RequestLimits)
 
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next):
     try:
-        response = await call_next(request)
+        try:
+            origin = urlsplit(f"//{request.headers.get('host', '')}")
+            host = None if origin.username or origin.password or origin.path or origin.query or origin.fragment else origin.hostname
+        except ValueError:
+            host = None
+        if host not in allowed_hosts:
+            response = error_response(ApiError(400, "INVALID_HOST", "This host is unavailable."))
+        else:
+            response = await call_next(request)
     except Exception:
         logging.getLogger("medusa").error("API request failed")
         response = error_response(ApiError(500, "INTERNAL_ERROR", "Request could not be completed."))
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     return response
 
 

@@ -232,7 +232,8 @@ test("exports a flattened SafeShare PNG with permanent masks and no source metad
     }
     expect(chunkTypes.every((type) => ["IHDR", "PLTE", "IDAT", "IEND"].includes(type))).toBe(true);
     const samples = await page.evaluate(async (base64) => {
-      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
+      const bytes = Uint8Array.from(atob(base64), (byte) => byte.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
       const canvas = document.createElement("canvas");
       canvas.width = image.width;
       canvas.height = image.height;
@@ -268,17 +269,18 @@ test("syncs only technical metadata, recovers from errors, and clears the vault 
     await page.getByRole("combobox", { name: "Link incident", exact: true }).selectOption({ label: "Fictional sync incident" });
     await page.getByRole("button", { name: "Save details" }).click();
 
-    const endpoint = `${api}/cases/${caseId}/evidence`;
-    await page.route(endpoint, (route) => route.request().method() === "POST" ? route.abort() : route.continue());
+    const evidencePath = new URL(`${api}/cases/${caseId}/evidence`).pathname;
+    const matchesEvidence = (url: URL) => url.pathname === evidencePath;
+    await page.route(matchesEvidence, (route) => route.request().method() === "POST" ? route.abort() : route.continue());
     await page.getByRole("button", { name: "Sync metadata", exact: true }).click();
     await confirm(page);
     await expect(page.getByRole("alert")).toContainText("encrypted original is still on this device");
     await expect(page.getByText("Metadata sync incomplete.", { exact: false })).toBeVisible();
-    await page.unroute(endpoint);
+    await page.unroute(matchesEvidence);
     await page.getByRole("button", { name: "Retry metadata sync" }).click();
     await confirm(page);
     await expect(page.getByText("Evidence metadata synchronized.")).toBeVisible();
-    const sent = requests.filter((request) => request.url === endpoint && request.postData);
+    const sent = requests.filter((request) => matchesEvidence(new URL(request.url)) && request.postData);
     expect(sent.length).toBeGreaterThan(0);
     for (const request of sent) {
       expect(Object.keys(JSON.parse(request.postData!)).sort()).toEqual(
