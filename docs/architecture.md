@@ -205,3 +205,7 @@ Following the MoSCoW prioritization in the project proposal, MEDUSA separates th
 ## Phase 5 reporting and support boundaries
 
 The reporting workspace uses the existing case, incident, reviewed finding and relationship APIs through a dedicated report service. The browser combines the factual draft with the user's statement and, from an unlocked vault, approved local files. Optional attachments and printable copies stay on the device. The source directory is a versioned registry of official links. Recovery plans and contact aliases are stored under existing owner policies. Optional trusted contact addresses are encrypted on the browser before storage.
+
+## Phase 6 advanced workspaces
+
+The dedicated authenticated API executes three bounded LangGraph assessments and returns an ephemeral review token. Browser-local duplicate-image comparison returns a coarse similarity indicator. The face-image processor is an optional read-only, checksum-pinned ONNX CPU model on the configured MEDUSA backend. Server inference requires an approved upload; ordinary vault handling remains local. The graph displays saved categories on their source incident, outside its relationship generation rules. Migration 0008 extends the existing consent guard and retains RLS and scoped foreign keys. Safeguarding review and independent model validation remain release gates beyond this experimental workspace.

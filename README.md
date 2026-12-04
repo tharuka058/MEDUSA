@@ -108,3 +108,11 @@ Built for **NEXT HER 2026 Buildathon**
 Open **Reporting** from a case to select incidents, synced evidence references, reviewed findings and confirmed relationships. Review the preview and edit the heading and personal statement before exporting structured JSON or using the browser's print dialog to save a PDF. For optional device attachments, open the same workspace from the unlocked vault. Explicitly approve the attachments before each export. JSON can embed selected originals up to 12 MiB total. PDF supports PNG and JPEG previews. Both formats can include synced metadata references.
 
 The **Legal Resources** directory links to dated official Sri Lankan and platform guidance. The **Recovery Centre** saves a checklist, next step and optional in-app reminder per case. **Trusted Circle** saves aliases and optional encrypted channels and prepares text for manual sharing. The contact passphrase is needed to read an encrypted channel. MEDUSA does not send reports, messages or reminders outside the app.
+
+## Phase 6 advanced detection experiments
+
+Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** to compare supplied profile observations, and **Conversation patterns** from AI Detection. Each assessment asks for processing approval. You can review and save category decisions to an existing incident. The graph displays these decisions without proposing shared operators or relationships from them.
+
+The optional image model is a CPU experiment. Place both files from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored .model-cache directory, then run Docker Compose. Both files must match the checksums in ai-engine/medusa_ai/image_screening.py. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
+
+See docs/ai-engine-design.md for model selection, evaluation commands and limitations. Video, audio, biometric identity matching and production forensic conclusions are outside this experiment.

@@ -252,3 +252,18 @@ All private endpoints use the authenticated owner and existing PostgreSQL RLS. C
 | GET /api/v1/resources | Public curated registry. Optional kind filter is support, reporting, law or platform. Each entry has source, URL, jurisdiction, verification status and date, explanation and limitations. |
 
 Reports accept 1–50 incidents and up to 50 unique synced evidence references from the same case. Missing or foreign selections are rejected. Deleted or changed data in a previously generated snapshot returns 409 during review or export. The export timestamp records the browser's manifest receipt, independently of whether the user saves a PDF in the print dialog. It does not represent external submission. The hash is over the manifest rather than the resulting PDF bytes.
+
+## Phase 6 advanced detection
+
+All routes require authentication. The case routes are relative to /api/v1/cases/{case_id}/advanced-detection.
+
+| Method and path | Contract |
+| --- | --- |
+| GET /api/v1/advanced-detection/image-model | Returns configured file availability and model version. Checksum and runtime verification happen before inference. |
+| POST /profile | Supply consent_receipt_id, approved=true and optional profile/reference text, HTTPS or HTTP reference URL, and user-reported indicators. The optional similar_image flag is a browser-computed or caller-supplied observation; the server does not receive or verify the comparison images. |
+| POST /conversation | Supply consent_receipt_id, approved=true, language and 2–32 ordered messages with speaker A or B and up to 500 characters per message. Language can be en, si, ta, singlish, tanglish or mixed. |
+| POST /image?consent_receipt_id=UUID&approved=yes | Send raw still PNG or JPEG, up to 5 MiB and 12 megapixels, as the request body. Requires the case's ai_image_screening receipt for medusa_cpu_image. |
+| POST /reviews | Supply preview review_token, incident_id and one decision per returned category. Decisions accept, reject, or correct a category from the workflow catalog. The token expires after 15 minutes and binds the original categories to the owner, case, consent receipt and model version. |
+| DELETE /reviews/{review_id} | Delete an owner-scoped saved review. |
+
+Profile and conversation previews require ai_text_analysis consent for medusa_pattern_rules. Preview responses include workflow, provider, model_version, findings and a short-lived review token. Findings include a category, explanation and optional one-based message positions. Only reviewed category metadata is saved. Missing or mismatched consent fails before processing. Missing or invalid model weights return an unavailable response. No content is fetched from profile URLs.
