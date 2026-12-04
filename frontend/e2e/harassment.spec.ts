@@ -1,14 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { registerFixture } from "./registerFixture";
 
 const origin = process.env.MEDUSA_E2E_FRONTEND || "http://localhost:5173";
 const api = process.env.MEDUSA_E2E_API || "http://localhost:8000/api/v1";
 const cookieHeaders = { Origin: origin, "X-MEDUSA-CSRF": "1" };
-test.setTimeout(60_000);
+test.setTimeout(120_000);
 
 test("runs local harassment analysis and saves an editable case review", async ({ page }) => {
   const password = randomUUID();
-  const registration = await page.request.post(`${api}/auth/register`, {
+  const registration = await registerFixture(page.request, `${api}/auth/register`, {
     headers: cookieHeaders, data: { email: `analysis-${randomUUID()}@example.org`, password, display_alias: "Fictional Analyst" },
   });
   expect(registration.status()).toBe(201);

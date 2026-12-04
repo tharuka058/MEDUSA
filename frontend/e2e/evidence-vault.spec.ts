@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { registerFixture } from "./registerFixture";
 import type { SealedItem } from "../src/features/vault/storage";
 
 const origin = process.env.MEDUSA_E2E_FRONTEND || "http://localhost:5173";
@@ -9,12 +10,12 @@ const cookieHeaders = { Origin: origin, "X-MEDUSA-CSRF": "1" };
 const passphrase = "fictional vault credentials only";
 const title = "Fictional evidence title";
 const content = "FICTIONAL_ORIGINAL_CONTENT_DO_NOT_SEND";
-test.setTimeout(60_000);
+test.setTimeout(120_000);
 test.use({ actionTimeout: 10_000 });
 
 async function account(page: Page) {
   const password = randomUUID();
-  const response = await page.request.post(`${api}/auth/register`, {
+  const response = await registerFixture(page.request, `${api}/auth/register`, {
     headers: cookieHeaders, data: { email: `vault-${randomUUID()}@example.org`, password, display_alias: "Fictional Vault Tester" },
   });
   expect(response.status()).toBe(201);

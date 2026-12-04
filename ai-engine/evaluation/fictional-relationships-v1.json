@@ -1,0 +1,176 @@
+{
+  "version": "fictional-relationships-v1",
+  "description": "Hand-labeled synthetic pairs. Labels describe supported working hypotheses, never a shared sender or causal finding.",
+  "cases": [
+    {
+      "id": "repeated",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "unwanted_contact",
+          "day": 1,
+          "channel": "chat",
+          "tags": [
+            "symbol-a"
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "unwanted_contact",
+          "day": 4,
+          "channel": "chat",
+          "tags": [
+            "symbol-a"
+          ]
+        },
+        {
+          "id": "c",
+          "kind": "other",
+          "day": 4,
+          "channel": "chat"
+        }
+      ],
+      "expected": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "reused-evidence",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "identity_misuse",
+          "day": 1,
+          "channel": "forum",
+          "evidence": [
+            "asset-a"
+          ]
+        },
+        {
+          "id": "b",
+          "kind": "blackmail",
+          "day": 14,
+          "channel": "mail",
+          "evidence": [
+            "asset-a"
+          ]
+        },
+        {
+          "id": "c",
+          "kind": "threat",
+          "day": 14,
+          "channel": "chat"
+        }
+      ],
+      "expected": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "busy-channel",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "threat",
+          "day": 1,
+          "channel": "chat"
+        },
+        {
+          "id": "b",
+          "kind": "identity_misuse",
+          "day": 1,
+          "channel": "chat"
+        },
+        {
+          "id": "c",
+          "kind": "threat",
+          "day": 8,
+          "channel": "mail"
+        }
+      ],
+      "expected": []
+    },
+    {
+      "id": "sparse-timeline",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "unwanted_contact",
+          "day": 1,
+          "channel": "chat"
+        },
+        {
+          "id": "b",
+          "kind": "blackmail",
+          "day": 18,
+          "channel": "chat"
+        },
+        {
+          "id": "c",
+          "kind": "other",
+          "day": 18,
+          "channel": "mail"
+        }
+      ],
+      "expected": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "recorded-change",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "unwanted_contact",
+          "day": 1,
+          "channel": "chat"
+        },
+        {
+          "id": "b",
+          "kind": "blackmail",
+          "day": 5,
+          "channel": "chat"
+        },
+        {
+          "id": "c",
+          "kind": "other",
+          "day": 6,
+          "channel": "chat"
+        }
+      ],
+      "expected": [
+        [
+          "a",
+          "b"
+        ]
+      ]
+    },
+    {
+      "id": "isolated",
+      "incidents": [
+        {
+          "id": "a",
+          "kind": "other",
+          "day": 2,
+          "channel": "chat"
+        },
+        {
+          "id": "b",
+          "kind": "other",
+          "day": 3,
+          "channel": "mail"
+        }
+      ],
+      "expected": []
+    }
+  ]
+}
