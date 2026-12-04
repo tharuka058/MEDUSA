@@ -5,7 +5,7 @@ import { lockEvidenceViews } from "../features/vault/privacy";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import recoverySupportArtwork from "../assets/medusa-recovery-support.webp";
 import {
@@ -576,7 +576,7 @@ function AppShell() {
         <div className="topbar-tools">
           <label className="language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label>
           <ThemeButton theme={theme} setTheme={setTheme}/>
-          <button className="icon-button notification" aria-label="Notifications demonstration" disabled><Icon name="bell"/></button>
+          <Link className="icon-button notification" aria-label="Safety alerts" to="/app/attack-chain#safety-alerts"><Icon name="bell"/></Link>
           <span className="avatar" aria-label="Profile initials">{auth.user?.avatar_initials}</span>
           <button className="soft-button phase-signout" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out..." : "Sign out"}</button>
         </div>
@@ -644,27 +644,11 @@ function Detection() {
   </div>;
 }
 
-const attackNodes = [
-  { x: 8, y: 44, label: "Initial contact", sub: "Unknown account", icon: "user" as IconName },
-  { x: 30, y: 22, label: "Social engineering", sub: "Trust manipulation", icon: "spark" as IconName },
-  { x: 52, y: 46, label: "Identity exposure", sub: "Personal data found", icon: "eye" as IconName },
-  { x: 72, y: 20, label: "Impersonation", sub: "Fake profile created", icon: "user" as IconName },
-  { x: 87, y: 55, label: "Harassment", sub: "Cross-platform", icon: "activity" as IconName },
-];
+const LazyAttackChain = lazy(() => import("../features/attack-chain/AttackChain")
+  .then(({ AttackChainWorkspace }) => ({ default: AttackChainWorkspace })));
 
 function AttackChain() {
-  const [selected, setSelected] = useState(3);
-  return <div className="attack-page">
-    <div className="attack-head"><div><span className="dark-eyebrow"><i/>Flagship intelligence workspace</span><h1>Digital Abuse <em>Attack-Chain</em></h1><p>See how separate events may be linked.</p></div><div className="attack-actions"><span><i/>Scenario demonstration</span><button><Icon name="file" size={17}/> Export intelligence</button></div></div>
-    <div className="attack-stats"><div><span>Active chain</span><strong>05 stages</strong></div><div><span>Risk trajectory</span><strong className="hot">Elevated ↑</strong></div><div><span>Platforms observed</span><strong>04</strong></div><div><span>First detected</span><strong>12 days ago</strong></div></div>
-    <div className="chain-workspace">
-      <div className="chain-canvas"><div className="canvas-top"><span>Sample case #MD-2026-0419</span><div><button aria-label="Zoom out">−</button><button aria-label="Zoom in">+</button></div></div><div className="grid-glow"/><svg className="connections" viewBox="0 0 1000 440" preserveAspectRatio="none"><defs><linearGradient id="lineg"><stop stopColor="#F472B6"/><stop offset=".55" stopColor="#EC4899"/><stop offset="1" stopColor="#F9A8D4"/></linearGradient></defs><path d="M90 230 C180 230 225 110 310 110 S430 240 520 240 630 100 720 100 790 280 870 280" /><path className="pulse" d="M90 230 C180 230 225 110 310 110 S430 240 520 240 630 100 720 100 790 280 870 280"/></svg>
-        {attackNodes.map((n,i)=><button key={n.label} onClick={()=>setSelected(i)} className={`attack-node ${selected===i?"selected":""}`} style={{left:`${n.x}%`,top:`${n.y}%`}}><span><Icon name={n.icon}/><i>{i+1}</i></span><strong>{n.label}</strong><small>{n.sub}</small></button>)}
-        <div className="ai-insight"><span><Icon name="spark" size={17}/></span><p><strong>Sample AI insight</strong>These events may be part of the same pattern. <b>This is sample data.</b></p></div>
-      </div>
-      <aside className="intel-panel"><div className="intel-title"><span>Stage {selected+1} intelligence</span><button aria-label="Close details">×</button></div><div className="intel-icon"><Icon name={attackNodes[selected].icon} size={27}/></div><h2>{attackNodes[selected].label}</h2><span className="risk-chip">High relevance</span><p>This event may be linked to the same pattern.</p><div className="evidence-list"><span>Correlated evidence <b>04</b></span><div><Icon name="file" size={16}/><p><strong>Account screenshot</strong><small>Instagram · 14:32</small></p></div><div><Icon name="activity" size={16}/><p><strong>Message pattern</strong><small>Cross-platform · 14:41</small></p></div><div><Icon name="map" size={16}/><p><strong>Network signal</strong><small>Matched identifier</small></p></div></div><button className="intel-button">Open full evidence <Icon name="arrow" size={16}/></button></aside>
-    </div>
-  </div>;
+  return <Suspense fallback={<p className="page" role="status">Loading case graph…</p>}><LazyAttackChain /></Suspense>;
 }
 
 function Recovery() {
@@ -680,6 +664,7 @@ function Recovery() {
 function ModulePage() {
   const { slug = "" } = useParams();
   const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
+  if (slug === "threat-map" || slug === "intelligence-graph") return <AttackChain />;
   if (slug === "settings") return <PrivacyControls />;
   if (slug === "harassment-radar") return <Detection />;
   return <div className="page module-page">

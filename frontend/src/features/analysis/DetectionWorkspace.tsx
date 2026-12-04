@@ -40,6 +40,8 @@ export function DetectionWorkspace({
   const [excerpt, setExcerpt] = useState(initialExcerpt.slice(0, 4000));
   const [caseId, setCaseId] = useState(initialCaseId);
   const [cases, setCases] = useState<CaseChoice[]>([]);
+  const [incidents, setIncidents] = useState<{ id: string; title: string }[]>([]);
+  const [incidentId, setIncidentId] = useState("");
   const [language, setLanguage] = useState("auto");
   const [mode, setMode] = useState<"local_rules" | "openai">("local_rules");
   const [externalAvailable, setExternalAvailable] = useState(false);
@@ -70,8 +72,13 @@ export function DetectionWorkspace({
 
   useEffect(() => {
     setRecent([]);
+    setIncidents([]);
+    setIncidentId("");
     if (!caseId) return;
     const request = new AbortController();
+    getChoices<{ id: string; title: string }>(`/cases/${caseId}/incidents`, request.signal)
+      .then((items) => { if (!request.signal.aborted) setIncidents(items); })
+      .catch(() => { if (!request.signal.aborted) setError("Incidents could not be loaded."); });
     api<{ items: Run[] }>(`/cases/${caseId}/ai-runs`, { signal: request.signal })
       .then(({ items }) => { if (!request.signal.aborted) setRecent(items); })
       .catch(() => { if (!request.signal.aborted) setError("Recent analyses could not be loaded."); });
@@ -111,6 +118,7 @@ export function DetectionWorkspace({
       const response = await api<Run>(base, {
         method: "POST", signal, body: JSON.stringify({
           approved_excerpt: excerpt, input_language: language, provider: mode, consent_receipt_id: receipt.id,
+          ...(incidentId ? { incident_id: incidentId } : {}),
           ...(preview ? { preview_digest: preview.preview_digest } : {}),
         }),
       });
@@ -154,6 +162,10 @@ export function DetectionWorkspace({
       <label>Analysis case<select required value={caseId} disabled={busy} onChange={(event) => {
         setCaseId(event.target.value); setRun(null); setPreview(null);
       }}><option value="">Select a case</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+      <label>Analysis incident (optional)<select value={incidentId} disabled={busy || !caseId} onChange={(event) => {
+        setIncidentId(event.target.value); setPreview(null);
+      }}><option value="">No incident</option>{incidents.map((item) =>
+        <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>Text excerpt<textarea maxLength={4000} required value={excerpt} disabled={busy}
         onChange={(event) => { setExcerpt(event.target.value); setPreview(null); }} /></label>
       <label>Message language<select value={language} disabled={busy} onChange={(event) => {

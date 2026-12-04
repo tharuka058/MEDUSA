@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api, useAuth } from "../auth/session";
 
 type Case = { id: string; title: string; case_code: string };
@@ -151,6 +152,7 @@ function IncidentPanel({ item }: { item: Case }) {
       <label>Incident title<input name="title" required maxLength={180} /></label>
       <label>Incident type<select name="type">
         <option value="harassment">Harassment</option><option value="impersonation">Impersonation</option>
+        <option value="threat">Threat</option><option value="blackmail">Blackmail</option><option value="coercion">Coercion</option>
         <option value="doxxing">Doxxing</option><option value="unwanted_contact">Unwanted contact</option><option value="other">Other</option>
       </select></label>
       <label>Platform (optional)<input name="platform" maxLength={64} /></label>
@@ -158,6 +160,7 @@ function IncidentPanel({ item }: { item: Case }) {
       <button className="button" disabled={busy || loading}>Add incident</button>
     </form>
     <h3>Saved incidents</h3>
+    <Link className="soft-button" to={`/app/attack-chain?case=${item.id}`}>Open case graph</Link>
     {notice && <p role="alert" className="phase-error">{notice}</p>}
     {loading ? <p role="status">Loading incidents…</p> : !incidents.length && !notice && <p>No incidents recorded.</p>}
     <ul className="phase-list">{incidents.map((incident) => <li key={incident.id}>
