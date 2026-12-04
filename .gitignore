@@ -160,3 +160,5 @@ coverage/
 Thumbs.db
 ehthumbs.db
 Desktop.ini
+playwright-report/
+test-results/
