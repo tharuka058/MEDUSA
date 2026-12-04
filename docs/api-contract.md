@@ -8,7 +8,7 @@
 
 ---
 
-Phase 1 implements health, authentication, user settings, cases, incidents, and consent. Evidence attachments and the remaining endpoint groups describe planned work.
+The implemented API covers health, authentication, user settings, cases, incidents, consent, and evidence metadata and incident links. Relationships, AI, and dossiers describe planned work.
 
 ## 1. Cross-Cutting Standards
 
@@ -160,6 +160,7 @@ Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case a
 | `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Delete incident and linked edges |
 | `POST` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Attach an `evidence_metadata` item to an incident (`incident_evidence_links`) |
 | `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Detach evidence metadata from an incident without deleting the item |
+| `GET` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence` | Bearer (Owner) | List linked evidence metadata |
 
 ### 2.7 Evidence Metadata (`/cases/{case_id}/evidence`)
 > **Strict Rule:** This API accepts **cryptographic hashes and encrypted vault metadata only** — never unencrypted raw evidence files.
@@ -167,9 +168,14 @@ Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case a
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/cases/{case_id}/evidence` | Bearer (Owner) | Filterable (`modality`, search) list of `evidence_metadata` records |
+| `GET` | `/api/v1/cases/{case_id}/evidence/{evidence_id}` | Bearer (Owner) | Get metadata and linked incident IDs |
 | `POST` | `/api/v1/cases/{case_id}/evidence` | Bearer (Owner) + Consent (`metadata_sync`) | Register client-encrypted evidence metadata (`sha256_hash`, `mime_type`, `byte_size`, `encryption_iv_b64`, `local_vault_key_ref`, `exif_stripped`) |
 | `POST` | `/api/v1/cases/{case_id}/evidence/{evidence_id}/verify` | Bearer (Owner) | Compare device-recomputed SHA-256 against stored digest to detect tampering |
 | `DELETE` | `/api/v1/cases/{case_id}/evidence/{evidence_id}` | Bearer (Owner) | Remove metadata record |
+
+The JSON create request accepts an optional client-generated `id` for safe retries, a UUID `local_vault_key_ref` that identifies the local item, and a 12-byte base64 nonce. The reference cannot decrypt evidence. New records accept PNG, JPEG, UTF-8 text, and PDF metadata up to 20 MiB. The original hash describes the original bytes. Raw files, plaintext titles and descriptions, and decryption keys are outside this API. Server search matches the evidence code or digest.
+
+Creating metadata and attaching it to an incident require active `metadata_sync` consent and a case with sync enabled. Both sides of an incident link must have the same owner and case. Verification takes `{"sha256_hash":"…"}` and returns `{"matches":true}` or `{"matches":false}`. Deletion removes server metadata and its incident links. The encrypted local original remains until the vault removes it.
 
 ### 2.8 Digital Entities & Attack-Chain Relationships
 | Method | Endpoint | Auth | Purpose |

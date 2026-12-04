@@ -15,7 +15,7 @@ Inspection of `frontend/` confirms the existing UI runs on **Vite 8 + React 19 +
 
 ## 2. Phase Breakdown & Dependencies
 
-Phase 0 covers database integrity and the development runtime. Phase 1 adds authenticated case and incident workflows to the existing dashboard. The evidence vault, AI analysis, attack chain, and recovery screens remain demonstrations. See the [deployment plan](deployment-plan.md) for setup and database verification.
+Phase 0 covers database integrity and the development runtime. Phase 1 adds authenticated case and incident workflows. The evidence phase adds encrypted local capture, manual SafeShare, consent-gated metadata sync, and Quick Exit. AI analysis, attack chain, and recovery remain demonstrations. The installable offline shell and offline account restoration remain pending.
 
 ```mermaid
 flowchart LR

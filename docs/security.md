@@ -45,14 +45,18 @@
 ## 3. Data & Client-Side Evidence Encryption
 
 ### 3.1 Client-Side AES-256-GCM (Web Crypto API)
-1. **Key Derivation & Storage:** User vault passphrase derives a wrapping key using `PBKDF2-SHA256` (min `600,000` iterations) or `Argon2id` WASM, which unwraps a randomly generated 256-bit `CryptoKey` (`AES-GCM`, non-extractable when unlocked in memory). **Device keys never leave Trust Boundary A.**
-2. **Per-Item Encryption:** Each evidence file/note generates a fresh random 96-bit IV (`crypto.getRandomValues(new Uint8Array(12))`) before `crypto.subtle.encrypt({ name: "AES-GCM", iv }, vaultKey, plaintextBytes)`.
+1. **Key Derivation & Storage:** PBKDF2-SHA-256 uses 600,000 iterations and a random 32-byte salt to derive the wrapping key. The random AES-256-GCM vault key is stored wrapped in IndexedDB and opened as non-extractable. The version and account namespace are authenticated.
+2. **Per-Item Encryption:** The browser reserves a random 96-bit AES-GCM nonce in IndexedDB before each encryption. Reservations survive cancelled writes and deletion. Authenticated data binds the format version, account, item, and record purpose. Catalog details and original bytes are encrypted separately.
 3. **Integrity Hashing:** Before encryption (and before optional SafeShare export), the client computes `SHA-256` of the original bytes. Re-verification compares recalculated SHA-256 against `evidence_metadata.sha256_hash` to detect subsequent tampering.
 4. **Honest Recovery Disclaimer:** Because the server never holds decryption keys, **lost-key recovery cannot be promised**. The UI explicitly states this boundary during vault setup.
 
 ### 3.2 SafeShare Sanitization
 - Strips EXIF, GPS coordinates, camera model, and XMP/IPTC metadata client-side via canvas re-encoding or binary segment stripping.
 - Allows user manual black-box redaction over sensitive names/faces/numbers before export, preserving the original encrypted item separately.
+
+SafeShare exports a flattened PNG with opaque pixel masks and strips ancillary chunks from the new PNG. Image dimensions are bounded before decoding. PDFs are stored as opaque attachments and can be downloaded explicitly. The app does not render PDFs, SVG, or HTML as evidence.
+
+The vault locks after five idle minutes, when the tab is hidden, on Quick Exit, and when its route or account changes. Discreet mode also locks on window blur. Locking drops application references to decrypted state. Browser memory management cannot guarantee immediate zeroization. Browser history, downloads, OS traces, and network records can remain. No service worker or cache storage participates in evidence handling.
 
 ---
 

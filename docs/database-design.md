@@ -142,7 +142,7 @@
 | `sha256_hash` | `CHAR(64)` | `NOT NULL` | SHA-256 hex digest of unencrypted original computed on device |
 | `encryption_alg` | `VARCHAR(32)` | `NOT NULL, DEFAULT 'AES-256-GCM'` | Client encryption algorithm |
 | `encryption_iv_b64` | `VARCHAR(64)` | `NOT NULL` | Unique 96-bit nonce/IV used on device |
-| `local_vault_key_ref` | `VARCHAR(128)` | `NOT NULL` | IndexedDB object store key reference |
+| `local_vault_key_ref` | `VARCHAR(128)` | `NOT NULL` | Opaque IndexedDB item reference. The API accepts a UUID for new items. This field contains no encryption key. |
 | `exif_stripped` | `BOOLEAN` | `NOT NULL, DEFAULT FALSE` | Indicates SafeShare metadata removal performed on export derivative |
 | `redacted_copy_exists` | `BOOLEAN` | `NOT NULL, DEFAULT FALSE` | Tracks whether redacted share copy exists locally |
 | `captured_at` | `TIMESTAMPTZ` | `NULL` | User/device capture timestamp (with caveat) |

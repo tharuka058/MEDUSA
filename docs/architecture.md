@@ -3,7 +3,7 @@
 **Project:** MEDUSA — Intelligent Digital Protection for Women  
 **Team:** Code Hunters, Faculty of Engineering, University of Peradeniya  
 **Hackathon:** NEXT HER 2026 Buildathon  
-**Status:** Phase 1 implementation and target architecture
+**Status:** Encrypted Evidence Vault implementation and target architecture
 
 ---
 
@@ -47,7 +47,8 @@ Inspection of `frontend/src/app/routes.tsx` identified the following UI surfaces
 | `/app` | `CaseDashboard` | Protected dashboard listing saved cases and incidents, with forms for creating both | `GET/POST /cases` and `GET/POST /cases/{case_id}/incidents` |
 | `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /cases/{case_id}/ai-runs` and run status |
 | `/app/attack-chain` | `AttackChain` | 5 static `attackNodes`, SVG edge curve, stage selector, `Stage N intelligence` side panel, `Export intelligence` button | **React Flow** interactive canvas + `GET/POST/PATCH /cases/{id}/relationships`, `POST /cases/{case_id}/ai-runs` with `attack_chain_suggest` |
-| `/app/vault` | `Vault` | Lock/Unlock preview toggle, search box, filter pills (`All items`, `Images`, `Messages`, `Audio`), 4 sample `EV-0028`..`EV-0025` cards | **IndexedDB** AES-256-GCM vault + `POST/GET/DELETE /cases/{id}/evidence`, SHA-256 manifest verification |
+| `/app/vault` | `EvidenceVault` | Encrypted local capture, search, links, verification, export, and manual SafeShare | IndexedDB with AES-256-GCM. Optional evidence metadata sync uses the authenticated case API. |
+| `/app/privacy` | `PrivacyControls` | Discreet mode and Quick Exit destination | Authenticated preferences and synchronous local vault lock |
 | `/app/recovery` | `Recovery` | Mood check-in (`Overwhelmed`, `Uncertain`, `Steady`, `Stronger`), safety plan `60%` progress, support circle (`LK`, `MN`), legal guidance checklist, support CTA | `GET/PATCH /cases/{case_id}` for safety plan progress, `GET/POST/DELETE /trusted-contacts`, `GET /resources` (offline cached) |
 | `/app/module/:slug` | `ModulePage` | 14 Protection Suite routes (`identity-shield` through `settings`) sharing generic preview template | Phased binding: MVP wires core modules (`incident-log`, `trusted-circle`, `legal-resources`, `learning-hub`, `settings`); Phase 2/3 wires remaining modules |
 
@@ -135,6 +136,8 @@ flowchart LR
 ## 5. Core Data Flows & Trust Boundaries
 
 ### 5.1 Local Evidence Encryption & Metadata Sync Flow
+
+The browser stores a wrapped vault key and separate encrypted catalog and original records per account. Evidence details and selected relationships stay in the encrypted catalog. The server receives technical metadata only on explicit sync. An interrupted upload remains pending locally and can be retried with the same ID. Existing server metadata can be removed independently of the original.
 
 ```mermaid
 sequenceDiagram

@@ -62,7 +62,9 @@ MEDUSA/
 
 ## Development setup
 
-Phase 1 provides sign-in and a private dashboard for creating cases and recording incidents. The API also supports profile settings, preferences, and consent receipts. The other frontend modules remain demonstrations.
+MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
+
+Forgotten vault passphrases or cleared browser storage can make evidence unrecoverable. SafeShare lets you review and export manually redacted PNG copies. Quick Exit locks the vault and leaves the app. Browser history, downloads, device activity, and network records may remain.
 
 Copy `.env.example` to `.env` if needed and set separate PostgreSQL passwords. Keep `.env`, keys, and evidence out of Git.
 
