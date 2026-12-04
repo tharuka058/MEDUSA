@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.analysis import router as analysis_router
+from app.api.v1.attack_chain import router as attack_chain_router
 from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
 from app.core.config import get_settings
@@ -31,6 +32,7 @@ app.include_router(auth_router, prefix="/api/v1")
 app.include_router(core_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
 app.include_router(analysis_router, prefix="/api/v1")
+app.include_router(attack_chain_router, prefix="/api/v1")
 
 
 @app.middleware("http")

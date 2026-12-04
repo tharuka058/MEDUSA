@@ -67,7 +67,8 @@ def provider():
 
 def payload(run, live=None):
     return {
-        "run_id": run.id, "case_id": run.case_id, "status": run.status, "created_at": run.created_at,
+        "run_id": run.id, "case_id": run.case_id, "incident_id": run.incident_id,
+        "status": run.status, "created_at": run.created_at,
         "completed_at": run.completed_at, "model_provider": run.model_provider,
         "model_version": run.model_version, "error_code": run.error_code,
         "findings": live if live is not None else run.findings_json,
@@ -162,6 +163,7 @@ async def execute(db, owner, case_id, data, external):
         raise ApiError(403, "CONSENT_REQUIRED", "Active matching analysis consent is required.")
     run = AIAnalysisRun(
         case_id=case_id, owner_user_id=owner, consent_receipt_id=data.consent_receipt_id,
+        incident_id=data.incident_id,
         workflow_name=data.workflow_name, input_language=data.input_language if data.input_language in {"en", "si", "ta"} else "mixed",
         status="running", model_provider=data.provider, model_version=external.version if external else RULE_VERSION,
     )
