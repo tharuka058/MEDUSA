@@ -60,9 +60,9 @@ MEDUSA/
 
 ---
 
-## Phase 0 setup
+## Development setup
 
-The frontend is a demo. The backend currently exposes database readiness, while the database contains the Phase 0 schema and ownership policies.
+Phase 1 provides sign-in and a private dashboard for creating cases and recording incidents. The API also supports profile settings, preferences, and consent receipts. The other frontend modules remain demonstrations.
 
 Copy `.env.example` to `.env` if needed and set separate PostgreSQL passwords. Keep `.env`, keys, and evidence out of Git.
 
@@ -73,6 +73,20 @@ docker compose up -d frontend
 ```
 
 See the [deployment plan](docs/deployment-plan.md) for database ports, migrations, and tests.
+
+Open `http://localhost:5173` for the app and `http://localhost:8000/api/v1/docs` for development API documentation. Keep the browser and API on the same site for the refresh cookie. Use fictional data for development.
+
+From `frontend/`, run the following after the Docker stack is healthy.
+
+```powershell
+npm ci
+npm exec -- tsc --noEmit
+npm run build
+npm exec -- playwright install chromium
+npm run test:e2e
+```
+
+Set `MEDUSA_E2E_BROWSER=msedge` to run Playwright against installed Edge instead. The backend suite requires the restricted and migrator database URLs described in the deployment plan. Production requires HTTPS, explicit origins, and Ed25519 PEM keys. Password reset requires an email delivery service and is unavailable in this phase.
 
 ---
 

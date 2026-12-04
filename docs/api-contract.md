@@ -8,7 +8,7 @@
 
 ---
 
-Phase 0 implements the health endpoint. The remaining endpoints and shared middleware below define the target contract.
+Phase 1 implements health, authentication, user settings, cases, incidents, and consent. Evidence attachments and the remaining endpoint groups describe planned work.
 
 ## 1. Cross-Cutting Standards
 
@@ -44,14 +44,14 @@ All `4xx`/`5xx` errors return a uniform Pydantic error envelope without stack tr
 | `503` | `AI_PROVIDER_UNAVAILABLE` | External LLM unavailable; client continues offline/local workflows |
 
 ### 1.3 Pagination Convention
-List endpoints use cursor or bounded limit/offset pagination (`limit` default `20`, max `100`):
+Phase 1 lists use bounded limit/offset pagination (`limit` default `20`, max `100`). Send the decimal `next_cursor` as the next request's `cursor` parameter.
 
 ```json
 {
   "items": [],
   "pagination": {
     "limit": 20,
-    "next_cursor": "eyJjcmVhdGVkX2F0Ijoi...",
+    "next_cursor": "20",
     "has_more": false
   }
 }
@@ -81,6 +81,10 @@ Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/.
 | `POST` | `/api/v1/auth/logout` | Bearer + Refresh Cookie | 20/min | Revoke active `auth_sessions` row and clear cookie |
 | `GET` | `/api/v1/auth/sessions` | Bearer | 30/min | List active sessions (`device_label`, `created_at`, `expires_at`) |
 | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Bearer | 20/min | Revoke a specific session |
+
+Registration signs in the account on success. Login errors for an unknown user and an incorrect password use the same 401 response. Duplicate registration uses a generic 409 as specified here, which can still reveal registration status through the HTTP status.
+
+Registration, login, refresh, and logout require an exact allowed browser `Origin` and `X-MEDUSA-CSRF: 1`. The refresh cookie is host-only, `HttpOnly`, `SameSite=Lax`, scoped to `/api/v1/auth`, and marked `Secure` outside loopback HTTP development. Use same-site deployment origins. Access tokens are bound to an active session, and rotation invalidates the previous access token. Session revocation invalidates the refresh family. Password reset is unavailable until delivery is configured.
 
 **`POST /api/v1/auth/register` Request & Response:**
 ```json
@@ -114,6 +118,8 @@ Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/.
 | `PATCH` | `/api/v1/users/me/preferences` | Bearer | Persist theme/language/discreet settings |
 | `DELETE` | `/api/v1/users/me` | Bearer + Password Re-verify | Hard delete user account and cascade all server metadata |
 
+Account deletion takes `{"password":"…"}` as JSON and returns 204 on success.
+
 ### 2.4 Consent Management (`/consent`)
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -142,11 +148,14 @@ Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/.
 | `PATCH` | `/api/v1/cases/{case_id}` | Bearer (Owner) | Update `title`, `status`, `storage_mode`, or `safety_plan_progress` |
 | `DELETE` | `/api/v1/cases/{case_id}` | Bearer (Owner) + Confirm | Permanently delete case and all cascaded metadata |
 
+Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case and incident metadata on the server. The storage mode represents the evidence storage choice.
+
 ### 2.6 Incidents (`/cases/{case_id}/incidents`)
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/cases/{case_id}/incidents` | Bearer (Owner) | Paginated incident timeline ordered by `occurred_at` |
 | `POST` | `/api/v1/cases/{case_id}/incidents` | Bearer (Owner) | Create incident (`incident_type`, `platform`, `title`, optional `user_notes_ciphertext`, `occurred_at`, `timestamp_source`) |
+| `GET` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Read an individual incident |
 | `PATCH` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Edit incident metadata or `review_status` |
 | `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}` | Bearer (Owner) | Delete incident and linked edges |
 | `POST` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Attach an `evidence_metadata` item to an incident (`incident_evidence_links`) |

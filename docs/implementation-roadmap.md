@@ -15,7 +15,7 @@ Inspection of `frontend/` confirms the existing UI runs on **Vite 8 + React 19 +
 
 ## 2. Phase Breakdown & Dependencies
 
-Phase 0 covers database integrity and the development runtime. The frontend remains a demo. Phase 1 starts with authenticated case and incident workflows. See the [deployment plan](deployment-plan.md) for setup and database verification.
+Phase 0 covers database integrity and the development runtime. Phase 1 adds authenticated case and incident workflows to the existing dashboard. The evidence vault, AI analysis, attack chain, and recovery screens remain demonstrations. See the [deployment plan](deployment-plan.md) for setup and database verification.
 
 ```mermaid
 flowchart LR
@@ -42,6 +42,7 @@ flowchart LR
 - Implement `/api/v1/auth/*`, `/api/v1/users/me/*`, `/api/v1/consent/*`, `/api/v1/cases/*`, `/api/v1/cases/{id}/incidents/*`, and `/api/v1/resources`.
 - Wire repository-layer owner filtering + `SET LOCAL app.current_user_id` RLS transaction context.
 - Implement privacy-preserving structured logger (with automatic redaction of tokens, emails, and message text) and `audit_events` writer.
+- Phase 1 runs the API with access logging disabled and sanitized request errors, and records refresh-token reuse revocations. Its per-IP rate limiter is in-process. Multi-worker deployment needs a shared limiter and trusted ingress configuration. Broader application audit coverage and password-reset delivery remain follow-up work.
 
 ### Stage 3 — Local Encrypted Vault, SafeShare & Offline Shell (`frontend/`)
 - Build Web Crypto API service (`AES-256-GCM` key derivation + unique 96-bit IV per item + `SHA-256` original digest computation).

@@ -3,7 +3,7 @@
 **Project:** MEDUSA — Intelligent Digital Protection for Women  
 **Team:** Code Hunters, Faculty of Engineering, University of Peradeniya  
 **Hackathon:** NEXT HER 2026 Buildathon  
-**Status:** Phase 0 implementation and target architecture
+**Status:** Phase 1 implementation and target architecture
 
 ---
 
@@ -28,10 +28,10 @@ Inspection of `D:\MEDUSA` shows:
 | Path | Current State | Notes |
 | :--- | :--- | :--- |
 | `frontend/` | **Implemented UI Prototype** | Built with **Vite 8.4.1, React 19, React Router 7.18.7, Tailwind CSS v4, TypeScript 5.7** (`medusa-frontend` in `frontend/package.json`). Preserves the pink/burgundy design system (`frontend/src/index.css`) and trilingual (`en`/`si`/`ta`) + light/dark mode (`RootLayout` + `PreferencesContext`). |
-| `backend/` | Phase 0 foundation | FastAPI readiness, SQLAlchemy models, and a transaction-local RLS helper. |
+| `backend/` | Phase 1 API | FastAPI readiness, authenticated sessions, user settings, cases, incidents, and consent. Requests bind the authenticated owner to the PostgreSQL transaction. |
 | `ai-engine/` | Directory scaffold only (`.gitkeep`) | Target home for LangGraph graphs, bounded agents, OpenCV/OCR processors, and schema validators. |
 | `database/` | Phase 0 foundation | PostgreSQL 16, Alembic, RLS, ownership and consent constraints, and fictional seeds. |
-| `tests/` | Database integration and security tests | Pytest covers the schema, readiness, RLS, ownership, and consent. Playwright is planned. |
+| `tests/` and `frontend/e2e/` | Database, API, and browser tests | Pytest covers the schema, RLS, authentication, and ownership. Playwright exercises protected routes and the case workflow. |
 | `docs/` | Proposal and architecture documents | The PDF records the original proposal. The roadmap and API contract define the current stack and planned endpoints. |
 
 > **Approved Frontend Stack Alignment:**  
@@ -44,7 +44,7 @@ Inspection of `frontend/src/app/routes.tsx` identified the following UI surfaces
 | Route | Component | Current Mock Data / Interactions | Required Backend / Client Services |
 | :--- | :--- | :--- | :--- |
 | `/` | `Landing` | Hero, 4 protection pillars (`Spot`, `Understand`, `Save`, `Recover`), 3 preview cards, language (`en`/`si`/`ta`), light/dark toggle | `UserPreferences` sync (when signed in), public static/cached content |
-| `/app` | `Dashboard` | Sample stats (`3` incident reports, `28` evidence items, `2` pending review, `4` trusted contacts), 7/30-day activity chart, recent timeline, 3 recommendations | `GET /cases/{case_id}`, `GET /notifications`, `GET /cases/{case_id}/incidents`, `GET /trusted-contacts` |
+| `/app` | `CaseDashboard` | Protected dashboard listing saved cases and incidents, with forms for creating both | `GET/POST /cases` and `GET/POST /cases/{case_id}/incidents` |
 | `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /cases/{case_id}/ai-runs` and run status |
 | `/app/attack-chain` | `AttackChain` | 5 static `attackNodes`, SVG edge curve, stage selector, `Stage N intelligence` side panel, `Export intelligence` button | **React Flow** interactive canvas + `GET/POST/PATCH /cases/{id}/relationships`, `POST /cases/{case_id}/ai-runs` with `attack_chain_suggest` |
 | `/app/vault` | `Vault` | Lock/Unlock preview toggle, search box, filter pills (`All items`, `Images`, `Messages`, `Audio`), 4 sample `EV-0028`..`EV-0025` cards | **IndexedDB** AES-256-GCM vault + `POST/GET/DELETE /cases/{id}/evidence`, SHA-256 manifest verification |

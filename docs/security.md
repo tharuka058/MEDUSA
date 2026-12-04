@@ -25,17 +25,17 @@
 ### 2.1 Password Hashing — Argon2id
 - Library: `argon2-cffi` (Argon2id variant).
 - Minimum parameters: `time_cost = 3`, `memory_cost = 65536` (64 MiB), `parallelism = 2`, `hash_len = 32`, `salt_len = 16`.
-- Enforces minimum 12-character passphrase policy with breach/common-pattern check (no arbitrary character-composition annoyance that weakens passphrases).
+- Enforces a 12-character minimum with a small local common-password check. Comprehensive breached-password screening is pending.
 
 ### 2.2 JWT Access Tokens & Refresh-Token Rotation
-- **Access Token:** Short-lived JWT (`15 minutes` TTL), signed with `EdDSA` / `RS256` (or strong `HS256` dev fallback via env secret), containing only `sub` (user UUID), `jti`, `iat`, `exp`, and `role`. Never embed email, alias, or case data in JWT claims.
+- **Access Token:** JWT with a maximum 15-minute TTL, signed with EdDSA (HS256 is available in development). Claims include `sub`, `sid`, `jti`, `iat`, `exp`, `iss`, and `aud`. Each private request also verifies that the session is active.
 - **Refresh Token:** 256-bit cryptographically random opaque token delivered exclusively in an `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth` cookie. Only its `SHA-256` digest is stored in `auth_sessions`.
 - **Rotation & Reuse Detection:**
   - Every `POST /auth/refresh` invalidates the presented refresh token (`revoked_at = now(), revocation_reason = 'rotated'`) and issues a new token in the same `token_family_id`.
   - If a previously rotated/revoked refresh token is replayed, the server immediately revokes **the entire `token_family_id`**, forces re-authentication, and logs a `auth.token_reuse_revoked` `audit_events` row.
 
 ### 2.3 CSRF, XSS & CORS Controls
-- **CSRF:** Refresh endpoint (`/auth/refresh`) and logout (`/auth/logout`) require both the `HttpOnly` cookie and a custom header (`X-MEDUSA-CSRF` matching a non-sensitive double-submit token or strict `Origin` header allowlist verification). API mutations use `Authorization: Bearer <token>` in memory (not auto-sent by browser forms).
+- **CSRF:** Registration, login, refresh, and logout require an exact allowed `Origin` and `X-MEDUSA-CSRF: 1`. Refresh and logout additionally require the `HttpOnly` cookie. Other API mutations use a bearer token kept in memory.
 - **XSS:** Strict `Content-Security-Policy` (CSP) forbidding `unsafe-inline` scripts, blocking arbitrary external `connect-src`/`img-src`, React automatic escaping, and zero `dangerouslySetInnerHTML`.
 - **CORS:** Explicit allowlist from `CORS_ORIGINS` env variable (no wildcard `*` when `allow_credentials=True`); allowed methods restricted to `GET, POST, PATCH, DELETE, OPTIONS`.
 - **Transport:** TLS 1.3 enforced at reverse proxy in production with HSTS (`Strict-Transport-Security: max-age=31536000; includeSubDomains`).
