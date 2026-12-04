@@ -162,3 +162,4 @@ ehthumbs.db
 Desktop.ini
 playwright-report/
 test-results/
+*.egg-info/
