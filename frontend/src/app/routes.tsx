@@ -8,6 +8,7 @@ import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import { ReportingWorkspace } from "../features/reporting/ReportingWorkspace";
+import { AdvancedWorkspace } from "../features/advanced/AdvancedWorkspace";
 import { RecoveryWorkspace, ResourcesWorkspace, TrustedCircle } from "../features/reporting/SupportWorkspaces";
 import {
   createBrowserRouter,
@@ -642,6 +643,7 @@ function Stat({ icon, label, value, note, tone = "pink" }: { icon: IconName; lab
 
 function Detection() {
   return <div className="page">
+    <Link className="soft-button" to="/app/module/conversation-patterns">Analyze conversation patterns</Link>
     <DetectionWorkspace />
   </div>;
 }
@@ -662,6 +664,9 @@ function ModulePage() {
   if (slug === "safety-plan") return <RecoveryWorkspace />;
   if (slug === "settings") return <PrivacyControls />;
   if (slug === "harassment-radar") return <Detection />;
+  if (slug === "deepfake-scan") return <div className="page"><AdvancedWorkspace key="image" mode="image" /></div>;
+  if (slug === "impersonation-watch") return <div className="page"><AdvancedWorkspace key="profile" mode="profile" /></div>;
+  if (slug === "conversation-patterns") return <div className="page"><AdvancedWorkspace key="conversation" mode="conversation" /></div>;
   return <div className="page module-page">
     <PageHeader eyebrow="MEDUSA Protection Suite" title={module.label} text={`See how ${module.label} can help you.`} actions={<button className="button small"><Icon name="spark" size={17}/>Preview check</button>}/>
     <div className="module-hero"><div className="module-symbol"><Icon name={module.icon} size={38}/><i/><i/></div><div><span className="live-pill"><i/>Feature demonstration</span><h2>Explore {module.label.toLowerCase()}.</h2><p>See your signals. Understand the risk. Choose a clear next step.</p><button className="soft-button">View feature details <Icon name="arrow" size={15}/></button></div></div>

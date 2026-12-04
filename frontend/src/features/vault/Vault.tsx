@@ -1,4 +1,5 @@
 import { ReportingWorkspace } from "../reporting/ReportingWorkspace";
+import { AdvancedWorkspace } from "../advanced/AdvancedWorkspace";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
@@ -169,6 +170,7 @@ type ItemSetter = React.Dispatch<React.SetStateAction<VaultItem[]>>;
 
 function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & { items: VaultItem[]; setItems: ItemSetter }) {
   const [showReport, setShowReport] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -245,10 +247,12 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
     <div className="vault-row vault-controls">
       <button className="button" onClick={() => { setAdding(!adding); setUploadError(""); }}>{adding ? "Close add form" : "Add evidence"}</button>
       <button className="soft-button" onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
+      <button className="soft-button" onClick={() => setShowScanner(!showScanner)}>{showScanner ? "Close face-image scanner" : "Screen a vault face image"}</button>
       <label>Search evidence<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       <label>Category filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All categories</option>
         {categories.map((category) => <option key={category}>{category}</option>)}</select></label>
     </div>
+    {showScanner && <AdvancedWorkspace mode="image" vault={{ items, owner, vaultKey, signal }} />}
     {showReport && <ReportingWorkspace vaultSignal={signal} onClose={() => setShowReport(false)} local={items.map((item) => ({
       id: item.entry.id, caseId: item.details.caseId, title: item.details.title, mime: item.details.mime,
       hash: item.details.hash, capturedAt: item.details.capturedAt, size: item.details.size,
