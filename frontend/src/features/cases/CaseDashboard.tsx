@@ -161,6 +161,7 @@ function IncidentPanel({ item }: { item: Case }) {
     </form>
     <h3>Saved incidents</h3>
     <Link className="soft-button" to={`/app/attack-chain?case=${item.id}`}>Open case graph</Link>
+    <Link className="soft-button" to={`/app/reports?case=${item.id}`}>Prepare a report</Link>
     {notice && <p role="alert" className="phase-error">{notice}</p>}
     {loading ? <p role="status">Loading incidents…</p> : !incidents.length && !notice && <p>No incidents recorded.</p>}
     <ul className="phase-list">{incidents.map((incident) => <li key={incident.id}>

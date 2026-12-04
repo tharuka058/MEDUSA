@@ -1,3 +1,4 @@
+import { ReportingWorkspace } from "../reporting/ReportingWorkspace";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
@@ -167,6 +168,7 @@ type VaultContext = { owner: string; vaultKey: CryptoKey; signal: AbortSignal };
 type ItemSetter = React.Dispatch<React.SetStateAction<VaultItem[]>>;
 
 function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & { items: VaultItem[]; setItems: ItemSetter }) {
+  const [showReport, setShowReport] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -242,10 +244,16 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   return <>
     <div className="vault-row vault-controls">
       <button className="button" onClick={() => { setAdding(!adding); setUploadError(""); }}>{adding ? "Close add form" : "Add evidence"}</button>
+      <button className="soft-button" onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
       <label>Search evidence<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
       <label>Category filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All categories</option>
         {categories.map((category) => <option key={category}>{category}</option>)}</select></label>
     </div>
+    {showReport && <ReportingWorkspace vaultSignal={signal} onClose={() => setShowReport(false)} local={items.map((item) => ({
+      id: item.entry.id, caseId: item.details.caseId, title: item.details.title, mime: item.details.mime,
+      hash: item.details.hash, capturedAt: item.details.capturedAt, size: item.details.size,
+      open: async () => (await openOriginal(owner, vaultKey, item, signal)).blob,
+    }))} />}
     {adding && <section className="panel phase-panel"><h2>Add evidence</h2>
       <form className="phase-form" onSubmit={save}>
         <label>Source<select value={source} onChange={(event) => setSource(event.target.value as "file" | "text")}>

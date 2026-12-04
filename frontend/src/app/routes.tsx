@@ -7,7 +7,8 @@ import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
-import recoverySupportArtwork from "../assets/medusa-recovery-support.webp";
+import { ReportingWorkspace } from "../features/reporting/ReportingWorkspace";
+import { RecoveryWorkspace, ResourcesWorkspace, TrustedCircle } from "../features/reporting/SupportWorkspaces";
 import {
   createBrowserRouter,
   Link,
@@ -509,6 +510,7 @@ function Logo({ compact = false }: { compact?: boolean }) {
 const modules: { label: string; path: string; icon: IconName }[] = [
   { label: "Overview", path: "/app", icon: "grid" },
   { label: "AI Detection", path: "/app/detection", icon: "scan" },
+  { label: "Reporting", path: "/app/reports", icon: "plan" },
   { label: "Attack Chain", path: "/app/attack-chain", icon: "network" },
   { label: "Evidence Vault", path: "/app/vault", icon: "vault" },
   { label: "Recovery Centre", path: "/app/recovery", icon: "heart" },
@@ -651,20 +653,13 @@ function AttackChain() {
   return <Suspense fallback={<p className="page" role="status">Loading case graph…</p>}><LazyAttackChain /></Suspense>;
 }
 
-function Recovery() {
-  const [mood, setMood] = useState("Steady");
-  return <div className="page recovery">
-    <PageHeader eyebrow="Recovery demonstration" title="Recovery Centre" text="Find clear next steps and people who can help." actions={<span className="secure-chip"><Icon name="heart" size={15}/>Trauma-informed</span>}/>
-    <div className="recovery-hero"><div className="recovery-hero-copy"><span className="page-eyebrow">A quick check-in</span><h2>How are you feeling today?</h2><p>Only you can see this choice.</p><div className="moods">{["Overwhelmed","Uncertain","Steady","Stronger"].map((m)=><button className={mood===m?"active":""} onClick={()=>setMood(m)} key={m}>{m}<i/></button>)}</div></div><div className="recovery-artwork"><img src={recoverySupportArtwork} alt="Woman surrounded by a calm and supportive circle"/><div className="recovery-artwork-note"><span><Icon name="heart" size={18}/></span><div><strong>Take a moment</strong><small>Breathe in · 4 seconds</small></div></div></div></div>
-    <div className="recovery-grid"><article className="recovery-card featured"><span><Icon name="plan"/></span><small>Your next step</small><h3>Continue your safety plan</h3><p>You have finished three of five sample steps.</p><div className="progress"><i><em/></i><b>60%</b></div><button className="button small">Continue plan <Icon name="arrow" size={15}/></button></article><article className="recovery-card"><span><Icon name="users"/></span><small>People you trust</small><h3>Your support circle</h3><p>Keep your trusted contacts in one place.</p><div className="support-avatars"><i>LK</i><i>MN</i><button>+</button></div><button className="link-button">Manage sample contacts <Icon name="arrow" size={14}/></button></article><article className="recovery-card"><span><Icon name="scale"/></span><small>Know your options</small><h3>Practical & legal guidance</h3><p>Find useful information for your location.</p><ul><li><Icon name="check" size={13}/>Documenting incidents</li><li><Icon name="check" size={13}/>Reporting platform abuse</li><li><Icon name="check" size={13}/>Finding local support</li></ul><button className="link-button">Explore resources <Icon name="arrow" size={14}/></button></article></div>
-    <div className="support-line"><span><Icon name="heart"/></span><div><strong>Need immediate support?</strong><p>You deserve help. Connect to confidential resources in your region.</p></div><button className="soft-button">Find support now</button></div>
-  </div>;
-}
-
 function ModulePage() {
   const { slug = "" } = useParams();
   const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
   if (slug === "threat-map" || slug === "intelligence-graph") return <AttackChain />;
+  if (slug === "legal-resources") return <ResourcesWorkspace />;
+  if (slug === "trusted-circle") return <TrustedCircle />;
+  if (slug === "safety-plan") return <RecoveryWorkspace />;
   if (slug === "settings") return <PrivacyControls />;
   if (slug === "harassment-radar") return <Detection />;
   return <div className="page module-page">
@@ -692,7 +687,8 @@ export const router = createBrowserRouter([
         { path: "attack-chain", Component: AttackChain },
         { path: "vault", Component: EvidenceVault },
         { path: "privacy", Component: PrivacyControls },
-        { path: "recovery", Component: Recovery },
+        { path: "reports", element: <ReportingWorkspace /> },
+        { path: "recovery", Component: RecoveryWorkspace },
         { path: "module/:slug", Component: ModulePage },
       ]},
       { path: "*", Component: NotFound },

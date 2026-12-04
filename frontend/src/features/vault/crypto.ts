@@ -8,17 +8,23 @@ function associatedData(owner: string, id: string, purpose: string) {
   return encoder.encode(JSON.stringify(["MEDUSA", version, owner, id, purpose]));
 }
 
-async function deriveWrappingKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+export async function derivePasswordKey(
+  password: string, salt: Uint8Array<ArrayBuffer>, usages: KeyUsage[],
+) {
   const secret = encoder.encode(password);
   try {
     const material = await crypto.subtle.importKey("raw", secret, "PBKDF2", false, ["deriveKey"]);
     return await crypto.subtle.deriveKey(
       { name: "PBKDF2", salt, iterations, hash: "SHA-256" }, material,
-      { name: "AES-GCM", length: 256 }, false, ["wrapKey", "unwrapKey"],
+      { name: "AES-GCM", length: 256 }, false, usages,
     );
   } finally {
     secret.fill(0);
   }
+}
+
+function deriveWrappingKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+  return derivePasswordKey(password, salt, ["wrapKey", "unwrapKey"]);
 }
 
 export async function setupVault(owner: string, password: string, signal: AbortSignal) {
