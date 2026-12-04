@@ -209,3 +209,7 @@ The reporting workspace uses the existing case, incident, reviewed finding and r
 ## Phase 6 advanced workspaces
 
 The dedicated authenticated API executes three bounded LangGraph assessments and returns an ephemeral review token. Browser-local duplicate-image comparison returns a coarse similarity indicator. The face-image processor is an optional read-only, checksum-pinned ONNX CPU model on the configured MEDUSA backend. Server inference requires an approved upload; ordinary vault handling remains local. The graph displays saved categories on their source incident, outside its relationship generation rules. Migration 0008 extends the existing consent guard and retains RLS and scoped foreign keys. Safeguarding review and independent model validation remain release gates beyond this experimental workspace.
+
+## Phase 7 prevention architecture
+
+The Identity Firewall runs bounded text pattern matching and image metadata inspection in the browser. It can hand the selected image to SafeShare without an upload. The prevention API serves the curated platform guides and versioned multilingual Academy lessons. Attempts are scored on the server. Audit states, approved summary counts and learning progress reuse the owner-scoped preferences row. Exposure records reuse the case owner policy. The dashboard derives counts from current authorized records and saved user actions. Prevention uses no external model, device inspection, automatic link fetching or platform submission.

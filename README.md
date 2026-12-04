@@ -116,3 +116,13 @@ Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** 
 The optional image model is a CPU experiment. Place both files from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored .model-cache directory, then run Docker Compose. Both files must match the checksums in ai-engine/medusa_ai/image_screening.py. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
 
 See docs/ai-engine-design.md for model selection, evaluation commands and limitations. Video, audio, biometric identity matching and production forensic conclusions are outside this experiment.
+
+## Phase 7 prevention tools
+
+- **Identity Firewall** inspects text and PNG or JPEG metadata locally. Dismiss possible false positives and open the current image in SafeShare. An optional save stores only counts by category.
+- **Privacy Audit** opens the Privacy and Stalking Auditor. Record your own observations and completed actions across eleven areas, with links to official platform instructions.
+- **Learning Hub** offers eleven Academy lessons with fictional scenarios, two scored questions per lesson, and a completion badge. Sinhala and Tamil lesson content is marked for native-speaker review.
+- **Exposure Response** tracks URLs and reporting or removal status you enter, with optional same-case evidence references. Start a private-disclosure draft in the existing reporting workspace and choose what to include before sharing.
+- **Overview** shows account-specific counts and progress. Evidence totals reflect synced metadata only. Concern and relationship counts reflect saved case observations and pending reviews.
+
+The prevention tools do not contact platforms or open recorded URLs. The audit does not inspect external accounts or devices. Pattern matching cannot guarantee that content is safe to share.

@@ -318,3 +318,7 @@ CREATE POLICY owner_isolation_policy ON cases
 ## Phase 5 reporting additions
 
 Migration 0007 adds cases.recovery_plan (JSONB), reports.draft_options (JSONB), and reports.reviewed_digest (SHA-256). These columns inherit existing owner policies. The dossier API resolves saved references again for each preview, review and export. A missing reference requires editing the selection. The report stores browser manifest hashes without receiving files or personal statements.
+
+## Phase 7 prevention storage
+
+Migration 0009 adds private JSONB fields user_preferences.privacy_audit, user_preferences.academy_progress and cases.exposure_records, with empty objects for existing users. The fields inherit existing PostgreSQL RLS, owner-scoped access and deletion behavior. Academy content and its scoring keys are versioned in source. Only progress is persisted, separately from the existing public educational resource catalog. Updates to progress and assessment counts lock the preferences row; changes to exposure entries lock the case row. Evidence IDs are checked under the same case and owner before saving. If evidence is later deleted, the exposure link is returned as unavailable.

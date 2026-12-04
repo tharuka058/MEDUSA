@@ -267,3 +267,21 @@ All routes require authentication. The case routes are relative to /api/v1/cases
 | DELETE /reviews/{review_id} | Delete an owner-scoped saved review. |
 
 Profile and conversation previews require ai_text_analysis consent for medusa_pattern_rules. Preview responses include workflow, provider, model_version, findings and a short-lived review token. Findings include a category, explanation and optional one-based message positions. Only reviewed category metadata is saved. Missing or mismatched consent fails before processing. Missing or invalid model weights return an unavailable response. No content is fetched from profile URLs.
+
+## Phase 7 prevention APIs
+
+All routes below are relative to /api/v1, authenticated, owner scoped and returned with no-store.
+
+| Route | Contract |
+| --- | --- |
+| GET /prevention/audit | Return checklist, saved action states and official source guides with check dates. |
+| PATCH /prevention/audit | Replace actions with supported identifiers mapped to reviewed, concern or done. Omit an action to reset it. |
+| GET, PATCH /prevention/assessment | Read or replace approved category counts. PATCH accepts counts and approved=true. Detected values and images are rejected by the request schema. |
+| GET /academy/lessons?language=en | List the versioned curriculum in en, si or ta, with questions and translation-review status. |
+| GET /academy/progress | Return current user's progress by lesson slug. |
+| POST /academy/lessons/{slug}/quiz?language=en | Submit two zero-based choice indices. Returns score, explanations and progress. Two correct answers mark the lesson complete. Later retries preserve the best score for the same curriculum version. |
+| GET, POST /cases/{case_id}/exposure | List or add manually known exposure records. POST accepts url, location_label, optional evidence_id, reporting_status, removal_status and approved=true. |
+| PATCH, DELETE /cases/{case_id}/exposure/{record_id} | Replace or remove a saved record. PATCH requires the same fields as POST. Missing evidence remains identifiable as unavailable on read and can be cleared. |
+| GET /dashboard | Read owner-specific case, incident, synced reference, accepted or corrected finding, pending relationship, saved concern and completion counts. |
+
+Exposure URLs accept HTTP and HTTPS. Login credentials and common credential query parameters are rejected. The URL is rendered as text and never fetched or automatically sent to the report workspace.
