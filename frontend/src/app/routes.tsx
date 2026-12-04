@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import aiDetectionArtwork from "../assets/medusa-ai-detection.webp";
 import evidenceVaultArtwork from "../assets/medusa-evidence-vault.webp";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
@@ -217,32 +217,139 @@ const translations: Record<string, [string, string]> = {
   "Clear steps. No confusion.": ["පැහැදිලි පියවර. ව්‍යාකූලතාවක් නැහැ.", "தெளிவான படிகள். குழப்பம் இல்லை."],
   "MEDUSA turns complex signals into short, useful guidance.": ["MEDUSA සංකීර්ණ සංඥා කෙටි, ප්‍රයෝජනවත් මගපෙන්වීමක් බවට පත් කරයි.", "MEDUSA சிக்கலான சமிக்ஞைகளைச் சுருக்கமான, பயனுள்ள வழிகாட்டுதலாக மாற்றுகிறது."],
   "Return to dashboard": ["දළ විශ්ලේෂණයට ආපසු යන්න", "முகப்பிற்குத் திரும்பு"],
+  "Identity protection": ["අනන්‍යතා ආරක්ෂාව", "அடையாளப் பாதுகாப்பு"],
+  "Feature preview": ["විශේෂාංග පෙරදසුන", "அம்ச முன்னோட்டம்"],
+  "Explore": ["ගවේෂණය", "ஆராயுங்கள்"],
+  "AI analysis": ["AI විශ්ලේෂණය", "AI பகுப்பாய்வு"],
+  "Demo interface": ["ආදර්ශ අතුරුමුහුණත", "மாதிரி இடைமுகம்"],
+  "Demo": ["ආදර්ශය", "மாதிரி"],
+  "Attack-Chain": ["ප්‍රහාර දාමය", "தாக்குதல் தொடர்"],
+  "Elevated ↑": ["ඉහළ ගිය ↑", "உயர்ந்துள்ளது ↑"],
+  "05 stages": ["අදියර 05", "05 நிலைகள்"],
+  "12 days ago": ["දින 12 කට පෙර", "12 நாட்களுக்கு முன்பு"],
+  "Unknown account": ["නාඳුනන ගිණුම", "அறியப்படாத கணக்கு"],
+  "Trust manipulation": ["විශ්වාසය අවභාවිතය", "நம்பிக்கை மோசடி"],
+  "Personal data found": ["පුද්ගලික දත්ත හමුවිය", "தனிப்பட்ட தரவு கண்டறியப்பட்டது"],
+  "Fake profile created": ["ව්‍යාජ පැතිකඩක් සාදන ලදී", "போலி சுயவிவரம் உருவாக்கப்பட்டது"],
+  "Cross-platform": ["වේදිකා හරහා", "பல தளங்களில்"],
+  "Sample case #MD-2026-0419": ["නියැදි සිද්ධිය #MD-2026-0419", "மாதிரி வழக்கு #MD-2026-0419"],
+  "Account screenshot": ["ගිණුම් තිර රුව", "கணக்கு திரைப்பிடிப்பு"],
+  "Message pattern": ["පණිවිඩ රටාව", "செய்தி முறை"],
+  "Cross-platform · 14:41": ["වේදිකා හරහා · 14:41", "பல தளங்களில் · 14:41"],
+  "Network signal": ["ජාල සංඥාව", "பிணைய சமிக்ஞை"],
+  "Matched identifier": ["ගැලපෙන හඳුනාගැනීම", "பொருந்திய அடையாளங்காட்டி"],
+  "or choose a file · up to 100MB": ["හෝ ගොනුවක් තෝරන්න · 100MB දක්වා", "அல்லது கோப்பைத் தேர்ந்தெடுக்கவும் · 100MB வரை"],
+  "Sample result · Image": ["නියැදි ප්‍රතිඵලය · රූපය", "மாதிரி முடிவு · படம்"],
+  "Sample result · Audio": ["නියැදි ප්‍රතිඵලය · ශ්‍රව්‍ය", "மாதிரி முடிவு · ஒலி"],
+  "Sample result · Message": ["නියැදි ප්‍රතිඵලය · පණිවිඩය", "மாதிரி முடிவு · செய்தி"],
+  "Search your evidence…": ["ඔබේ සාක්ෂි සොයන්න…", "உங்கள் ஆதாரத்தைத் தேடுங்கள்…"],
+  "Screenshot": ["තිර රුව", "திரைப்பிடிப்பு"],
+  "Instagram profile": ["Instagram පැතිකඩ", "Instagram சுயவிவரம்"],
+  "Today · 14:32": ["අද · 14:32", "இன்று · 14:32"],
+  "Message export": ["පණිවිඩ අපනයනය", "செய்தி ஏற்றுமதி"],
+  "Conversation thread": ["සංවාද පෙළ", "உரையாடல் தொடர்"],
+  "Yesterday · 21:08": ["ඊයේ · 21:08", "நேற்று · 21:08"],
+  "Audio recording": ["ශ්‍රව්‍ය පටිගත කිරීම", "ஒலிப் பதிவு"],
+  "Voice message": ["හඬ පණිවිඩය", "குரல் செய்தி"],
+  "Web capture": ["වෙබ් ග්‍රහණය", "வலைப் பதிவு"],
+  "Impersonation page": ["ව්‍යාජ නිරූපණ පිටුව", "ஆள்மாறாட்டப் பக்கம்"],
+  "Breathe in · 4 seconds": ["හුස්ම ගන්න · තත්පර 4", "மூச்சை உள்ளிழுக்கவும் · 4 விநாடிகள்"],
+  "8 connected accounts · 08:42": ["සම්බන්ධිත ගිණුම් 8 · 08:42", "8 இணைந்த கணக்குகள் · 08:42"],
+  "Instagram · Yesterday": ["Instagram · ඊයේ", "Instagram · நேற்று"],
+  "4 new items · Mon": ["නව අයිතම 4 · සඳුදා", "4 புதிய உருப்படிகள் · திங்கள்"],
+  "Safety circle · Sun": ["ආරක්ෂක කවය · ඉරිදා", "பாதுகாப்பு வட்டம் · ஞாயிறு"],
+  "2 min setup": ["මිනිත්තු 2 සැකසුම", "2 நிமிட அமைப்பு"],
+  "Safety essential": ["ආරක්ෂක අත්‍යවශ්‍යතාව", "பாதுகாப்பு அத்தியாவசியம்"],
+  "5 min guide": ["මිනිත්තු 5 මගපෙන්වීම", "5 நிமிட வழிகாட்டி"],
+  "Mon": ["සඳු", "திங்"],
+  "Tue": ["අඟ", "செவ்"],
+  "Wed": ["බදා", "புத"],
+  "Thu": ["බ්‍රහ", "வியா"],
+  "Fri": ["සිකු", "வெள்"],
+  "Sat": ["සෙන", "சனி"],
+  "Sun": ["ඉරි", "ஞாயி"],
 };
 
 const originalText = new WeakMap<Text, string>();
+const lastWrittenText = new WeakMap<Text, string>();
+const originalPlaceholder = new WeakMap<Element, string>();
+const lastWrittenPlaceholder = new WeakMap<Element, string>();
+
+const lowercaseTranslations = new Map<string, [string, string]>(
+  Object.entries(translations).map(([key, value]) => [key.toLowerCase(), value])
+);
 
 function translateText(value: string, language: Language) {
   if (language === "en") return value;
   const match = value.match(/^(\s*)(.*?)(\s*)$/s);
   if (!match || !match[2]) return value;
-  const translated = translations[match[2]]?.[language === "si" ? 0 : 1];
-  return translated ? `${match[1]}${translated}${match[3]}` : value;
+  const trimmed = match[2];
+  const langIdx = language === "si" ? 0 : 1;
+
+  const exact = translations[trimmed]?.[langIdx];
+  if (exact) return `${match[1]}${exact}${match[3]}`;
+
+  const stageMatch = trimmed.match(/^Stage (\d+) intelligence$/);
+  if (stageMatch) {
+    const stageNum = stageMatch[1];
+    const text = language === "si" ? `අදියර ${stageNum} බුද්ධි තොරතුරු` : `நிலை ${stageNum} நுண்ணறிவு`;
+    return `${match[1]}${text}${match[3]}`;
+  }
+
+  const helpMatch = trimmed.match(/^See how (.+) can help you\.$/);
+  if (helpMatch) {
+    const label = lowercaseTranslations.get(helpMatch[1].toLowerCase())?.[langIdx] ?? helpMatch[1];
+    const text = language === "si" ? `${label} ඔබට උදව් කරන ආකාරය බලන්න.` : `${label} உங்களுக்கு எவ்வாறு உதவும் என்பதைப் பாருங்கள்.`;
+    return `${match[1]}${text}${match[3]}`;
+  }
+
+  const exploreMatch = trimmed.match(/^Explore (.+)\.$/);
+  if (exploreMatch) {
+    const label = lowercaseTranslations.get(exploreMatch[1].toLowerCase())?.[langIdx] ?? exploreMatch[1];
+    const text = language === "si" ? `${label} ගවේෂණය කරන්න.` : `${label} ஆராயுங்கள்.`;
+    return `${match[1]}${text}${match[3]}`;
+  }
+
+  return value;
 }
 
-function useLocalizedDocument(language: Language, rootSelector = ".app-shell") {
+function useLocalizedDocument(language: Language, rootRef: RefObject<HTMLElement | null>, routeKey: string) {
   useEffect(() => {
-    const root = document.querySelector(rootSelector);
+    const root = rootRef.current;
     if (!root) return;
+
     const localizeTextNode = (node: Text) => {
-      const source = originalText.get(node) ?? node.nodeValue ?? "";
-      originalText.set(node, source);
+      const current = node.nodeValue ?? "";
+      if (!originalText.has(node) || (lastWrittenText.has(node) && current !== lastWrittenText.get(node))) {
+        originalText.set(node, current);
+      }
+      const source = originalText.get(node) ?? current;
       const next = translateText(source, language);
-      if (node.nodeValue !== next) node.nodeValue = next;
+      lastWrittenText.set(node, next);
+      if (current !== next) node.nodeValue = next;
     };
+
+    const localizeElementAttributes = (el: Element) => {
+      if (el.hasAttribute("placeholder")) {
+        const current = el.getAttribute("placeholder") ?? "";
+        if (!originalPlaceholder.has(el) || (lastWrittenPlaceholder.has(el) && current !== lastWrittenPlaceholder.get(el))) {
+          originalPlaceholder.set(el, current);
+        }
+        const source = originalPlaceholder.get(el) ?? current;
+        const next = translateText(source, language);
+        lastWrittenPlaceholder.set(el, next);
+        if (current !== next) el.setAttribute("placeholder", next);
+      }
+    };
+
     const localize = (target: Node) => {
       if (target.nodeType === Node.TEXT_NODE) {
         localizeTextNode(target as Text);
         return;
+      }
+      if (target instanceof Element) {
+        localizeElementAttributes(target);
+        target.querySelectorAll("[placeholder]").forEach(localizeElementAttributes);
       }
       const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
       let node = walker.nextNode() as Text | null;
@@ -251,16 +358,90 @@ function useLocalizedDocument(language: Language, rootSelector = ".app-shell") {
         node = walker.nextNode() as Text | null;
       }
     };
+
     localize(root);
     const observer = new MutationObserver((mutations) => {
       mutations.forEach((mutation) => {
         mutation.addedNodes.forEach(localize);
         if (mutation.type === "characterData") localize(mutation.target);
+        if (mutation.type === "attributes" && mutation.target instanceof Element) {
+          localizeElementAttributes(mutation.target);
+        }
       });
     });
-    observer.observe(root, { childList: true, characterData: true, subtree: true });
+    observer.observe(root, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["placeholder"],
+    });
     return () => observer.disconnect();
-  }, [language, rootSelector]);
+  }, [language, rootRef, routeKey]);
+}
+
+type Theme = "light" | "dark";
+
+interface PreferencesContextValue {
+  theme: Theme;
+  setTheme: (next: Theme) => void;
+  language: Language;
+  setLanguage: (next: Language) => void;
+}
+
+const PreferencesContext = createContext<PreferencesContextValue | null>(null);
+
+function readStoredTheme(): Theme {
+  return localStorage.getItem("medusa-theme") === "dark" ? "dark" : "light";
+}
+
+function readStoredLanguage(): Language {
+  const saved = localStorage.getItem("medusa-language");
+  return saved === "si" || saved === "ta" ? saved : "en";
+}
+
+function usePreferences() {
+  const ctx = useContext(PreferencesContext);
+  if (!ctx) throw new Error("usePreferences must be used within RootLayout");
+  return ctx;
+}
+
+function RootLayout() {
+  const [theme, setTheme] = useState<Theme>(readStoredTheme);
+  const [language, setLanguage] = useState<Language>(readStoredLanguage);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const location = useLocation();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("medusa-theme", theme);
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    localStorage.setItem("medusa-language", language);
+  }, [language]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "medusa-theme") setTheme(readStoredTheme());
+      if (event.key === "medusa-language") setLanguage(readStoredLanguage());
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  useLocalizedDocument(language, rootRef, location.pathname);
+
+  const value = useMemo(() => ({ theme, setTheme, language, setLanguage }), [theme, language]);
+
+  return (
+    <PreferencesContext.Provider value={value}>
+      <div ref={rootRef}>
+        <Outlet />
+      </div>
+    </PreferencesContext.Provider>
+  );
 }
 
 type IconName =
@@ -342,29 +523,16 @@ const modules: { label: string; path: string; icon: IconName }[] = [
   { label: "Settings", path: "/app/module/settings", icon: "settings" },
 ];
 
-function ThemeButton({ theme, setTheme }: { theme: string; setTheme: (v: string) => void }) {
+function ThemeButton({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
   return <button className="icon-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
     <Icon name={theme === "light" ? "moon" : "sun"} />
   </button>;
 }
 
 function AppShell() {
-  const [theme, setTheme] = useState(() => localStorage.getItem("medusa-theme") || "light");
-  const [language, setLanguage] = useState<Language>(() => {
-    const saved = localStorage.getItem("medusa-language");
-    return saved === "si" || saved === "ta" ? saved : "en";
-  });
+  const { theme, setTheme, language, setLanguage } = usePreferences();
   const [open, setOpen] = useState(false);
   const location = useLocation();
-  useLocalizedDocument(language);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("medusa-theme", theme);
-  }, [theme]);
-  useEffect(() => {
-    document.documentElement.lang = language;
-    localStorage.setItem("medusa-language", language);
-  }, [language]);
   useEffect(() => setOpen(false), [location.pathname]);
   return <div className="app-shell">
     <aside className={`sidebar ${open ? "is-open" : ""}`}>
@@ -406,17 +574,7 @@ function ShieldVisual() {
 }
 
 function Landing() {
-  const [theme, setTheme] = useState("light");
-  const [language, setLanguage] = useState<Language>(() => {
-    const saved = localStorage.getItem("medusa-language");
-    return saved === "si" || saved === "ta" ? saved : "en";
-  });
-  useLocalizedDocument(language, ".landing");
-  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
-  useEffect(() => {
-    document.documentElement.lang = language;
-    localStorage.setItem("medusa-language", language);
-  }, [language]);
+  const { theme, setTheme, language, setLanguage } = usePreferences();
   return <div className="landing">
     <nav className="landing-nav"><Logo/><div className="landing-links"><a href="#">Home</a><Link to="/app">Dashboard</Link><a href="#platform">Platform</a><a href="#safety">Safety</a><a href="#mission">Our mission</a></div><div className="landing-actions"><label className="language landing-language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label><ThemeButton theme={theme} setTheme={setTheme}/><Link className="button small" to="/app">Dashboard <Icon name="arrow" size={16}/></Link></div></nav>
     <section className="hero">
@@ -559,14 +717,19 @@ function NotFound() {
 }
 
 export const router = createBrowserRouter([
-  { path: "/", Component: Landing },
-  { path: "/app", Component: AppShell, children: [
-    { index: true, Component: Dashboard },
-    { path: "detection", Component: Detection },
-    { path: "attack-chain", Component: AttackChain },
-    { path: "vault", Component: Vault },
-    { path: "recovery", Component: Recovery },
-    { path: "module/:slug", Component: ModulePage },
-  ]},
-  { path: "*", Component: NotFound },
+  {
+    Component: RootLayout,
+    children: [
+      { path: "/", Component: Landing },
+      { path: "/app", Component: AppShell, children: [
+        { index: true, Component: Dashboard },
+        { path: "detection", Component: Detection },
+        { path: "attack-chain", Component: AttackChain },
+        { path: "vault", Component: Vault },
+        { path: "recovery", Component: Recovery },
+        { path: "module/:slug", Component: ModulePage },
+      ]},
+      { path: "*", Component: NotFound },
+    ],
+  },
 ]);
