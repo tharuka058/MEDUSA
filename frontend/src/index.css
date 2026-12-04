@@ -881,3 +881,22 @@ html {
 .phase-signout { white-space: nowrap; }
 @media (max-width: 740px) { .phase-workspace { grid-template-columns: 1fr; } }
 @media (max-width: 480px) { .topbar-tools .notification { display: none; } .phase-signout { padding-inline: 8px; } }
+
+.vault-page .vault-banner { position: relative; justify-content: space-between; gap: 16px; min-height: 140px; }
+.vault-page .vault-banner h1 { margin: 0; }
+.vault-page .vault-banner button { position: relative; flex-shrink: 0; }
+.vault-access { max-width: 660px; }
+.vault-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.vault-controls, .vault-workspace { margin-block: 18px; }
+.vault-detail { min-width: 0; }
+.vault-detail > * + * { margin-top: 12px; }
+.vault-detail p, .vault-access p { margin-block: 10px; }
+.vault-controls label { display: grid; gap: 5px; }
+.vault-controls input, .vault-controls select, .phase-form textarea {
+  max-width: 100%; min-width: 0; background: var(--surface, transparent);
+  border: 1px solid var(--border); color: inherit; padding: 8px; border-radius: 8px;
+}
+.phase-form textarea { min-height: 84px; resize: vertical; }
+.vault-dialog { max-width: min(92vw, 480px); margin: auto; }
+.vault-dialog::backdrop { background: rgb(30 10 28 / 70%); }
+.vault-text-preview { overflow-wrap: anywhere; white-space: pre-wrap; max-height: 390px; overflow: auto; }

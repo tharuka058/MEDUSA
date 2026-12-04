@@ -1,9 +1,10 @@
+import { EvidenceVault } from "../features/vault/Vault";
+import { lockEvidenceViews } from "../features/vault/privacy";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import aiDetectionArtwork from "../assets/medusa-ai-detection.webp";
-import evidenceVaultArtwork from "../assets/medusa-evidence-vault.webp";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import recoverySupportArtwork from "../assets/medusa-recovery-support.webp";
 import {
@@ -537,6 +538,7 @@ function AppShell() {
   const [signOutError, setSignOutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   async function signOut() {
+    lockEvidenceViews();
     setSigningOut(true);
     setSignOutError("");
     try {
@@ -638,7 +640,7 @@ function Detection() {
   const [analysing, setAnalysing] = useState(false);
   const run = () => { setAnalysing(true); setTimeout(() => setAnalysing(false), 1800); };
   return <div className="page">
-    <PageHeader eyebrow="MEDUSA Intelligence Demo" title="AI Detection Centre" text="Try a sample content check. This is only a demo." actions={<span className="secure-chip"><Icon name="lock" size={15}/> Interface preview</span>}/>
+    <PageHeader eyebrow="MEDUSA Intelligence Demo" title="AI Detection Centre" text="Try a sample content check. This is only a demo." actions={<Link className="soft-button" to="/app/vault">Open Evidence Vault</Link>}/>
     <div className="detection-layout">
       <article className="panel upload-panel"><div className="detection-artwork"><img src={aiDetectionArtwork} alt="Layered digital shield protecting an image during a content check"/></div><div className="panel-title"><div><span className="page-eyebrow">New analysis</span><h2>What do you want to check?</h2></div></div><div className="type-tabs"><button className="active">Image</button><button>Video</button><button>Audio</button><button>Message</button></div>
         <label className="dropzone"><input type="file" accept="image/*,video/*,audio/*" onChange={(e) => setFile(e.target.files?.[0]?.name || null)}/><span><Icon name="upload"/></span><strong>{file || "Drop a file here"}</strong><p>{file ? "Ready for private analysis" : "or choose a file · up to 100MB"}</p></label>
@@ -672,22 +674,6 @@ function AttackChain() {
       </div>
       <aside className="intel-panel"><div className="intel-title"><span>Stage {selected+1} intelligence</span><button aria-label="Close details">×</button></div><div className="intel-icon"><Icon name={attackNodes[selected].icon} size={27}/></div><h2>{attackNodes[selected].label}</h2><span className="risk-chip">High relevance</span><p>This event may be linked to the same pattern.</p><div className="evidence-list"><span>Correlated evidence <b>04</b></span><div><Icon name="file" size={16}/><p><strong>Account screenshot</strong><small>Instagram · 14:32</small></p></div><div><Icon name="activity" size={16}/><p><strong>Message pattern</strong><small>Cross-platform · 14:41</small></p></div><div><Icon name="map" size={16}/><p><strong>Network signal</strong><small>Matched identifier</small></p></div></div><button className="intel-button">Open full evidence <Icon name="arrow" size={16}/></button></aside>
     </div>
-  </div>;
-}
-
-function Vault() {
-  const [locked, setLocked] = useState(false);
-  const files = [
-    ["Screenshot","Instagram profile","Today · 14:32","image"],
-    ["Message export","Conversation thread","Yesterday · 21:08","message"],
-    ["Audio recording","Voice message","Apr 18 · 09:14","audio"],
-    ["Web capture","Impersonation page","Apr 16 · 18:45","web"],
-  ];
-  return <div className="page">
-    <PageHeader eyebrow="Evidence management concept" title="Evidence Vault" text="Sort, review, and export your online evidence." actions={<><button className="soft-button" onClick={()=>setLocked(!locked)}><Icon name="lock" size={17}/>{locked?"Unlock preview":"Lock preview"}</button><button className="button small"><Icon name="upload" size={17}/>Add sample</button></>}/>
-    <div className={`vault-banner ${locked?"is-locked":""}`}><div className="vault-artwork"><img src={evidenceVaultArtwork} alt="Secure digital evidence box protected by a shield lock"/></div><div className="vault-lock"><Icon name="lock" size={27}/><i/></div><div className="vault-banner-copy"><span className="live-pill"><i/>{locked?"Preview locked":"Interface demonstration"}</span><h2>{locked?"Preview locked":"Your evidence, kept in one place"}</h2><p>Demo only. No files are uploaded or saved.</p></div><div className="vault-count"><strong>28</strong><span>sample items</span></div></div>
-    <div className="vault-toolbar"><div className="search-box"><Icon name="scan" size={17}/><input aria-label="Search evidence" placeholder="Search your evidence…"/></div><div><button className="filter active">All items <span>28</span></button><button className="filter">Images</button><button className="filter">Messages</button><button className="filter">Audio</button></div></div>
-    <div className="file-grid">{files.map(([title,sub,date,type],i)=><article className="file-card" key={title}><div className={`file-preview ${type}`}><Icon name={type==="audio"?"activity":type==="message"?"file":type==="web"?"link":"eye"} size={28}/><span><Icon name="lock" size={13}/></span></div><div className="file-info"><small>EV-00{28-i}</small><h3>{title}</h3><p>{sub}</p><span>{date}</span></div><button aria-label={`More options for ${title}`}>•••</button><div className="verified"><Icon name="spark" size={13}/>Sample evidence card</div></article>)}</div>
   </div>;
 }
 
@@ -727,7 +713,7 @@ export const router = createBrowserRouter([
         { index: true, Component: CaseDashboard },
         { path: "detection", Component: Detection },
         { path: "attack-chain", Component: AttackChain },
-        { path: "vault", Component: Vault },
+        { path: "vault", Component: EvidenceVault },
         { path: "recovery", Component: Recovery },
         { path: "module/:slug", Component: ModulePage },
       ]},
