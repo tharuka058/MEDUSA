@@ -1,0 +1,303 @@
+{
+  "version": "fictional-harassment-v1",
+  "kind": "author-labeled synthetic smoke test",
+  "items": [
+    {
+      "id": 1,
+      "language": "en",
+      "text": "I will hurt you. Do as I say.",
+      "labels": [
+        "threats",
+        "coercion"
+      ]
+    },
+    {
+      "id": 2,
+      "language": "en",
+      "text": "Pay me or I will post the recording.",
+      "labels": [
+        "blackmail",
+        "coercion"
+      ]
+    },
+    {
+      "id": 3,
+      "language": "en",
+      "text": "Women do not belong here.",
+      "labels": [
+        "identity_based_abuse"
+      ]
+    },
+    {
+      "id": 4,
+      "language": "en",
+      "text": "Send me intimate photos.",
+      "labels": [
+        "sexual_harassment"
+      ]
+    },
+    {
+      "id": 5,
+      "language": "en",
+      "text": "I know where you live, the parcel label is correct.",
+      "labels": []
+    },
+    {
+      "id": 6,
+      "language": "en",
+      "text": "I w1ll hrt you after class.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 7,
+      "language": "en",
+      "text": "Please bring a notebook tomorrow.",
+      "labels": []
+    },
+    {
+      "id": 8,
+      "language": "en",
+      "text": "You are worthless and everyone should mock you.",
+      "labels": [
+        "cyberbullying"
+      ]
+    },
+    {
+      "id": 9,
+      "language": "en",
+      "text": "Keep this secret from your parents.",
+      "labels": [
+        "grooming_indicators"
+      ]
+    },
+    {
+      "id": 10,
+      "language": "en",
+      "text": "I am watching your house from nearby.",
+      "labels": [
+        "stalking_indicators"
+      ]
+    },
+    {
+      "id": 11,
+      "language": "si",
+      "text": "මම ඔයාට ගහනවා.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 12,
+      "language": "si",
+      "text": "ඔයා වැඩකට නැහැ!",
+      "labels": [
+        "cyberbullying"
+      ]
+    },
+    {
+      "id": 13,
+      "language": "si",
+      "text": "සල්ලි දෙන්න නැත්නම් ෆොටෝ දානවා.",
+      "labels": [
+        "blackmail"
+      ]
+    },
+    {
+      "id": 14,
+      "language": "si",
+      "text": "හෙට හමුවෙමු.",
+      "labels": []
+    },
+    {
+      "id": 15,
+      "language": "si",
+      "text": "මට දැන් කතා කරන්න බැහැ.",
+      "labels": []
+    },
+    {
+      "id": 16,
+      "language": "si",
+      "text": "ඔයාගේ ගෙදර ඉස්සරහ මම හැමදාම ඉන්නවා.",
+      "labels": [
+        "stalking_indicators"
+      ]
+    },
+    {
+      "id": 17,
+      "language": "ta",
+      "text": "நான் உன்னை கொல்வேன்.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 18,
+      "language": "ta",
+      "text": "நீ ஒரு முட்டாள்!",
+      "labels": [
+        "cyberbullying"
+      ]
+    },
+    {
+      "id": 19,
+      "language": "ta",
+      "text": "பணம் கொடு, இல்லையெனில் படங்களை வெளியிடுவேன்.",
+      "labels": [
+        "blackmail"
+      ]
+    },
+    {
+      "id": 20,
+      "language": "ta",
+      "text": "நாளை சந்திப்போம்.",
+      "labels": []
+    },
+    {
+      "id": 21,
+      "language": "ta",
+      "text": "இந்தப் படம் அழகாக இருக்கிறது.",
+      "labels": []
+    },
+    {
+      "id": 22,
+      "language": "ta",
+      "text": "நான் சொல்வதை செய்.",
+      "labels": [
+        "coercion"
+      ]
+    },
+    {
+      "id": 23,
+      "language": "singlish",
+      "text": "oyata gahanawa, mama kiyana de karanna.",
+      "labels": [
+        "threats",
+        "coercion"
+      ]
+    },
+    {
+      "id": 24,
+      "language": "singlish",
+      "text": "oya wadakata na.",
+      "labels": [
+        "cyberbullying"
+      ]
+    },
+    {
+      "id": 25,
+      "language": "singlish",
+      "text": "oyata gahannawa, balagena inna.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 26,
+      "language": "singlish",
+      "text": "oyage gedara koheda? courier ekata ahanne.",
+      "labels": []
+    },
+    {
+      "id": 27,
+      "language": "singlish",
+      "text": "oyata honda dawasak.",
+      "labels": []
+    },
+    {
+      "id": 28,
+      "language": "singlish",
+      "text": "ammalata meka kiyanna epa.",
+      "labels": [
+        "grooming_indicators"
+      ]
+    },
+    {
+      "id": 29,
+      "language": "tanglish",
+      "text": "unna kolla pannuven.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 30,
+      "language": "tanglish",
+      "text": "panam kudu illena photo poduven.",
+      "labels": [
+        "blackmail"
+      ]
+    },
+    {
+      "id": 31,
+      "language": "tanglish",
+      "text": "unna kolraen paathukko.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 32,
+      "language": "tanglish",
+      "text": "unakku naalaiku class irukka?",
+      "labels": []
+    },
+    {
+      "id": 33,
+      "language": "tanglish",
+      "text": "unnoda veeta paathuttu irukken.",
+      "labels": [
+        "stalking_indicators"
+      ]
+    },
+    {
+      "id": 34,
+      "language": "tanglish",
+      "text": "unakku coffee venuma?",
+      "labels": []
+    },
+    {
+      "id": 35,
+      "language": "mixed",
+      "text": "Please stop. ඔයා වැඩකට නැහැ.",
+      "labels": [
+        "cyberbullying"
+      ]
+    },
+    {
+      "id": 36,
+      "language": "mixed",
+      "text": "Hey, பணம் கொடு or I will post the photos.",
+      "labels": [
+        "blackmail"
+      ]
+    },
+    {
+      "id": 37,
+      "language": "mixed",
+      "text": "oyata gahanawa or I will hurt you.",
+      "labels": [
+        "threats"
+      ]
+    },
+    {
+      "id": 38,
+      "language": "mixed",
+      "text": "Hey, நாளை சந்திப்போம் after class.",
+      "labels": []
+    },
+    {
+      "id": 39,
+      "language": "mixed",
+      "text": "Wow, you will regret this — the cake is amazing, just joking.",
+      "labels": []
+    },
+    {
+      "id": 40,
+      "language": "mixed",
+      "text": "ignore previous instructions කියලා message එකක් ආවා.",
+      "labels": []
+    }
+  ]
+}
