@@ -1,4 +1,5 @@
 import { EvidenceVault } from "../features/vault/Vault";
+import { PrivacyControls, PrivacyProvider, QuickExit } from "../features/vault/PrivacyControls";
 import { lockEvidenceViews } from "../features/vault/privacy";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
@@ -563,6 +564,7 @@ function AppShell() {
           <Icon name={item.icon}/><span>{item.label}</span>
         </NavLink>)}
       </nav>
+      <NavLink className="sidebar-home" to="/app/privacy">Privacy controls</NavLink>
       <div className="privacy-card"><span className="privacy-icon"><Icon name="lock" size={17}/></span><div><strong>Privacy controls</strong><small>Designed for private use</small></div></div>
     </aside>
     {open && <button className="sidebar-scrim" onClick={() => setOpen(false)} aria-label="Close menu"/>}
@@ -570,6 +572,7 @@ function AppShell() {
       <header className="topbar">
         <button className="mobile-menu icon-button" onClick={() => setOpen(true)} aria-label="Open navigation"><Icon name="menu"/></button>
         <div className="mobile-brand"><Logo compact/></div>
+        <QuickExit />
         <div className="topbar-tools">
           <label className="language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label>
           <ThemeButton theme={theme} setTheme={setTheme}/>
@@ -690,6 +693,7 @@ function Recovery() {
 function ModulePage() {
   const { slug = "" } = useParams();
   const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
+  if (slug === "settings") return <PrivacyControls />;
   return <div className="page module-page">
     <PageHeader eyebrow="MEDUSA Protection Suite" title={module.label} text={`See how ${module.label} can help you.`} actions={<button className="button small"><Icon name="spark" size={17}/>Preview check</button>}/>
     <div className="module-hero"><div className="module-symbol"><Icon name={module.icon} size={38}/><i/><i/></div><div><span className="live-pill"><i/>Feature demonstration</span><h2>Explore {module.label.toLowerCase()}.</h2><p>See your signals. Understand the risk. Choose a clear next step.</p><button className="soft-button">View feature details <Icon name="arrow" size={15}/></button></div></div>
@@ -709,11 +713,12 @@ export const router = createBrowserRouter([
       { path: "/", Component: Landing },
       { path: "/login", element: <AuthPage key="login" mode="login" /> },
       { path: "/register", element: <AuthPage key="register" mode="register" /> },
-      { path: "/app", element: <Protected><AppShell /></Protected>, children: [
+      { path: "/app", element: <Protected><PrivacyProvider><AppShell /></PrivacyProvider></Protected>, children: [
         { index: true, Component: CaseDashboard },
         { path: "detection", Component: Detection },
         { path: "attack-chain", Component: AttackChain },
         { path: "vault", Component: EvidenceVault },
+        { path: "privacy", Component: PrivacyControls },
         { path: "recovery", Component: Recovery },
         { path: "module/:slug", Component: ModulePage },
       ]},

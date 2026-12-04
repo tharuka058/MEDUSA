@@ -1,4 +1,9 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,600;1,700&display=swap");
+@import "@fontsource/dm-sans/latin-400.css";
+@import "@fontsource/dm-sans/latin-500.css";
+@import "@fontsource/dm-sans/latin-600.css";
+@import "@fontsource/dm-sans/latin-700.css";
+@import "@fontsource/playfair-display/latin-600-italic.css";
+@import "@fontsource/playfair-display/latin-700-italic.css";
 @import "tailwindcss";
 
 :root {
@@ -905,6 +910,12 @@ html {
 .safeshare-previews canvas[aria-label="Redaction canvas"] { touch-action: none; cursor: crosshair; }
 .vault-coordinates { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
 .vault-coordinates input { width: 7ch; }
+.quick-exit { white-space: nowrap; }
+.phase-form .privacy-check { display: flex; align-items: flex-start; }
+.phase-form .privacy-check input { width: auto; margin-top: 4px; }
+.discreet-workspace .vault-artwork { display: none; }
 @media(max-width:560px) {
   .safeshare-previews { grid-template-columns: minmax(0, 1fr); }
+  .quick-exit { font-size: 12px; padding-inline: 6px; }
+  .topbar-tools .avatar { display: none; }
 }

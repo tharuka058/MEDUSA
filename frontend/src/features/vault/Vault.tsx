@@ -10,6 +10,7 @@ import {
 } from "./evidence";
 import { SafeShare } from "./SafeShare";
 import { VAULT_LOCK_EVENT } from "./privacy";
+import { QuickExit } from "./PrivacyControls";
 
 const IDLE_MS = 5 * 60 * 1000;
 const decoder = new TextDecoder();
@@ -500,6 +501,7 @@ function Confirm({ title, description, onCancel, onConfirm }: {
     <div className="vault-row">
       <button className="soft-button" autoFocus onClick={onCancel}>Cancel</button>
       <button className="button" onClick={onConfirm}>Confirm</button>
+      <QuickExit />
     </div>
   </dialog>;
 }
