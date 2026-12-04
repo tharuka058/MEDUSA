@@ -11,6 +11,7 @@ import {
 import { SafeShare } from "./SafeShare";
 import { VAULT_LOCK_EVENT } from "./privacy";
 import { QuickExit } from "./PrivacyControls";
+import { DetectionWorkspace } from "../analysis/DetectionWorkspace";
 
 const IDLE_MS = 5 * 60 * 1000;
 const decoder = new TextDecoder();
@@ -288,6 +289,8 @@ function EvidenceDetail({
   const [incidentError, setIncidentError] = useState(false);
   const [original, setOriginal] = useState<Blob | null>(null);
   const [previewText, setPreviewText] = useState<string | null>(null);
+  const [analysisExcerpt, setAnalysisExcerpt] = useState<string | null>(null);
+  const textPreview = useRef<HTMLPreElement>(null);
   const [confirm, setConfirm] = useState<"delete" | "sync" | "remove" | "original" | "disable" | null>(null);
 
   useEffect(() => {
@@ -477,12 +480,25 @@ function EvidenceDetail({
         <button className="soft-button" disabled={busy} onClick={() => setConfirm("delete")}>Delete evidence</button>
       </div>
       {confirm && <Confirm title={label[confirm]} description={explanations[confirm]} onCancel={() => setConfirm(null)} onConfirm={confirmed} />}
-      {previewText !== null && <pre className="vault-text-preview">{previewText}</pre>}
+      {previewText !== null && <>
+        <pre className="vault-text-preview" ref={textPreview}>{previewText}</pre>
+        <button className="soft-button" onMouseDown={(event) => event.preventDefault()} onClick={() => {
+          const selection = window.getSelection();
+          const selected = selection?.anchorNode && selection.focusNode &&
+            textPreview.current?.contains(selection.anchorNode) && textPreview.current.contains(selection.focusNode)
+            ? selection.toString() : "";
+          setAnalysisExcerpt((selected || previewText).slice(0, 4000));
+        }}>
+          Use text in analysis
+        </button>
+      </>}
       {notice && <p role="status">{notice}</p>}
       {error && <p className="phase-error" role="alert">{error}</p>}
       {busy && <p role="status">Working…</p>}
     </section>
     {original && <SafeShare original={original} signal={signal} onClose={() => setOriginal(null)} />}
+    {analysisExcerpt !== null && <DetectionWorkspace initialExcerpt={analysisExcerpt}
+      initialCaseId={details.caseId ?? ""} vaultSignal={signal} onClose={() => setAnalysisExcerpt(null)} />}
   </div>;
 }
 

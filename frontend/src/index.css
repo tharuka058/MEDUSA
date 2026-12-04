@@ -914,6 +914,11 @@ html {
 .phase-form .privacy-check { display: flex; align-items: flex-start; }
 .phase-form .privacy-check input { width: auto; margin-top: 4px; }
 .discreet-workspace .vault-artwork { display: none; }
+.analysis-panel { display: grid; gap: 14px; }
+.analysis-panel :is(h1, h2, h3) { margin-bottom: 8px; }
+.analysis-panel section > * + * { margin-top: 10px; }
+.analysis-finding { padding-block: 10px; border-block-end: 1px solid var(--border); }
+.analysis-finding blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media(max-width:560px) {
   .safeshare-previews { grid-template-columns: minmax(0, 1fr); }
   .quick-exit { font-size: 12px; padding-inline: 6px; }

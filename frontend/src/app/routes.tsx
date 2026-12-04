@@ -1,3 +1,4 @@
+import { DetectionWorkspace } from "../features/analysis/DetectionWorkspace";
 import { EvidenceVault } from "../features/vault/Vault";
 import { PrivacyControls, PrivacyProvider, QuickExit } from "../features/vault/PrivacyControls";
 import { lockEvidenceViews } from "../features/vault/privacy";
@@ -5,7 +6,6 @@ import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import aiDetectionArtwork from "../assets/medusa-ai-detection.webp";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import recoverySupportArtwork from "../assets/medusa-recovery-support.webp";
 import {
@@ -639,21 +639,8 @@ function Stat({ icon, label, value, note, tone = "pink" }: { icon: IconName; lab
 }
 
 function Detection() {
-  const [file, setFile] = useState<string | null>(null);
-  const [analysing, setAnalysing] = useState(false);
-  const run = () => { setAnalysing(true); setTimeout(() => setAnalysing(false), 1800); };
   return <div className="page">
-    <PageHeader eyebrow="MEDUSA Intelligence Demo" title="AI Detection Centre" text="Try a sample content check. This is only a demo." actions={<Link className="soft-button" to="/app/vault">Open Evidence Vault and SafeShare</Link>}/>
-    <div className="detection-layout">
-      <article className="panel upload-panel"><div className="detection-artwork"><img src={aiDetectionArtwork} alt="Layered digital shield protecting an image during a content check"/></div><div className="panel-title"><div><span className="page-eyebrow">New analysis</span><h2>What do you want to check?</h2></div></div><div className="type-tabs"><button className="active">Image</button><button>Video</button><button>Audio</button><button>Message</button></div>
-        <label className="dropzone"><input type="file" accept="image/*,video/*,audio/*" onChange={(e) => setFile(e.target.files?.[0]?.name || null)}/><span><Icon name="upload"/></span><strong>{file || "Drop a file here"}</strong><p>{file ? "Ready for private analysis" : "or choose a file · up to 100MB"}</p></label>
-        <div className="privacy-note"><Icon name="lock" size={16}/><span><strong>Demonstration only.</strong> Your file is not uploaded or checked.</span></div>
-        <button className="button full" disabled={!file || analysing} onClick={run}>{analysing ? <><i className="spinner"/>Running demonstration…</> : <><Icon name="spark" size={18}/>Preview analysis flow</>}</button>
-      </article>
-      <article className="panel result-panel"><div className="analysis-visual"><div className={`analysis-ring ${analysing ? "analysing" : ""}`}><span>{analysing ? "…" : "98"}<small>{analysing ? "" : "%"}</small></span></div><i/><i/><i/></div><span className="result-status"><Icon name="spark" size={15}/>Example result</span><h2>Sample result</h2><p>These sample scores show how a result may look.</p><div className="confidence-bars"><div><span>Visual integrity <b>99%</b></span><i><em style={{width:"99%"}}/></i></div><div><span>Metadata consistency <b>96%</b></span><i><em style={{width:"96%"}}/></i></div><div><span>AI generation likelihood <b>4%</b></span><i><em className="low" style={{width:"4%"}}/></i></div></div><button className="soft-button full">Explore result layout</button></article>
-    </div>
-    <div className="section-row"><div><span className="page-eyebrow">Analysis history</span><h2>Your recent checks</h2></div><button className="link-button">View all</button></div>
-    <div className="history-row">{["profile-photo.jpg","voice-message.m4a","screenshot-04.png"].map((name,i)=><article key={name}><span className={`file-thumb f${i}`}><Icon name={i===1?"activity":"file"}/></span><div><strong>{name}</strong><small>{i===0?"Sample result · Image":i===1?"Sample result · Audio":"Sample result · Message"}</small></div><span className={i===2?"status-dot amber":"status-dot green"}/></article>)}</div>
+    <DetectionWorkspace />
   </div>;
 }
 
@@ -694,6 +681,7 @@ function ModulePage() {
   const { slug = "" } = useParams();
   const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
   if (slug === "settings") return <PrivacyControls />;
+  if (slug === "harassment-radar") return <Detection />;
   return <div className="page module-page">
     <PageHeader eyebrow="MEDUSA Protection Suite" title={module.label} text={`See how ${module.label} can help you.`} actions={<button className="button small"><Icon name="spark" size={17}/>Preview check</button>}/>
     <div className="module-hero"><div className="module-symbol"><Icon name={module.icon} size={38}/><i/><i/></div><div><span className="live-pill"><i/>Feature demonstration</span><h2>Explore {module.label.toLowerCase()}.</h2><p>See your signals. Understand the risk. Choose a clear next step.</p><button className="soft-button">View feature details <Icon name="arrow" size={15}/></button></div></div>
