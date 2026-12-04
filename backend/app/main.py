@@ -15,11 +15,12 @@ from app.api.v1.attack_chain import router as attack_chain_router
 from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
 from app.api.v1.reporting import router as reporting_router
+from app.api.v1.prevention import router as prevention_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
 
-SCHEMA_REVISION = "0008_advanced_detection"
+SCHEMA_REVISION = "0009_prevention"
 settings = get_settings()
 development = settings.app_env == "development"
 app = FastAPI(
@@ -38,6 +39,7 @@ app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(advanced_router, prefix="/api/v1")
 app.include_router(attack_chain_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
+app.include_router(prevention_router, prefix="/api/v1")
 
 
 @app.middleware("http")
