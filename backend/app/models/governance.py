@@ -162,6 +162,8 @@ class Report(Base):
         ARRAY(PG_UUID(as_uuid=True)), nullable=False, server_default=text("'{}'::uuid[]")
     )
     manifest_sha256: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
+    draft_options: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    reviewed_digest: Mapped[str | None] = mapped_column(CHAR(64), nullable=True)
     limitations_acknowledged: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default=text("false")
     )
