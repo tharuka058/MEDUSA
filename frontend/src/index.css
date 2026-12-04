@@ -950,3 +950,7 @@ html {
   .dossier-print { display: block; padding: 1rem; color: black; background: white; overflow-wrap: anywhere; }
   .dossier-print img { display: block; max-width: 100%; max-height: 180mm; object-fit: contain; break-inside: avoid; }
 }
+
+.inspection-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dashboard-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
+.dashboard-totals dd { margin: .25rem 0 0; font-size: 1.35rem; font-weight: 700; }

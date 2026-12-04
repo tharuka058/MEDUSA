@@ -5,6 +5,11 @@ import { api, useAuth } from "../auth/session";
 type Case = { id: string; title: string; case_code: string };
 type Incident = { id: string; title: string; incident_type: string; platform: string | null };
 type Page<T> = { items: T[]; pagination: { next_cursor: string | null } };
+type DashboardSummary = {
+  cases: number; incidents: number; reviewed_findings: number; evidence_metadata: number;
+  pending_relationships: number; observed_concerns: number; recovery_actions: number;
+  privacy_actions: number; privacy_total: number; academy_completed: number; academy_total: number;
+};
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : "Unable to complete the request.";
@@ -18,6 +23,17 @@ export function CaseDashboard() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
+  const [revision, setRevision] = useState(0);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [summaryError, setSummaryError] = useState(false);
+
+  useEffect(() => {
+    const request = new AbortController();
+    api<DashboardSummary>("/dashboard", { signal: request.signal })
+      .then((result) => { if (!request.signal.aborted) { setSummary(result); setSummaryError(false); } })
+      .catch(() => { if (!request.signal.aborted) { setSummaryError(true); setSummary(null); } });
+    return () => request.abort();
+  }, [revision]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,6 +59,7 @@ export function CaseDashboard() {
       const item = await api<Case>("/cases", { method: "POST", body: JSON.stringify({ title }) });
       setCases((previous) => [item, ...previous]);
       setSelected(item);
+      setRevision((current) => current + 1);
       form.reset();
     } catch (error) {
       setNotice(message(error));
@@ -66,6 +83,20 @@ export function CaseDashboard() {
 
   return <div className="page">
     <header className="phase-heading"><span className="page-eyebrow">Your dashboard</span><h1>Welcome, {user?.display_alias}</h1></header>
+    <section className="panel phase-panel" aria-label="Account activity">
+      <h2>Your activity and progress</h2>
+      {summaryError ? <p role="alert">Account totals could not be loaded.</p> : !summary ? <p role="status">Loading account totals…</p> :
+        <dl className="dashboard-totals">{[
+          ["Recorded cases", summary.cases], ["Recorded incidents", summary.incidents],
+          ["Reviewed findings", summary.reviewed_findings], ["Synced evidence references", summary.evidence_metadata],
+          ["Pending relationship reviews", summary.pending_relationships], ["Recorded concerns", summary.observed_concerns],
+          ["Recovery actions completed", summary.recovery_actions], ["Privacy audit", `${summary.privacy_actions} of ${summary.privacy_total}`],
+          ["Academy lessons completed", `${summary.academy_completed} of ${summary.academy_total}`],
+        ].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
+      <div className="vault-row"><Link to="/app/module/account-monitor">Open privacy audit</Link>
+        <Link to="/app/module/learning-hub">Open Cyber Safety Academy</Link>
+        <Link to="/app/module/exposure-response">Open Exposure Response</Link></div>
+    </section>
     <div className="phase-workspace">
       <section className="panel phase-panel">
         <h2>Your cases</h2>
@@ -82,13 +113,12 @@ export function CaseDashboard() {
         </li>)}</ul>
         {caseCursor && <button className="soft-button" disabled={busy} onClick={() => void loadMoreCases()}>Load more cases</button>}
       </section>
-      {selected && <IncidentPanel key={selected.id} item={selected} />}
+      {selected && <IncidentPanel key={selected.id} item={selected} onChanged={() => setRevision((current) => current + 1)} />}
     </div>
-    <p className="phase-demo-note">AI Detection, Attack Chain, Evidence Vault, Recovery Centre, and the other protection modules are demonstrations.</p>
   </div>;
 }
 
-function IncidentPanel({ item }: { item: Case }) {
+function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void }) {
   const path = `/cases/${item.id}/incidents`;
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -124,6 +154,7 @@ function IncidentPanel({ item }: { item: Case }) {
     try {
       const incident = await api<Incident>(path, { method: "POST", body: JSON.stringify(payload) });
       setIncidents((previous) => [incident, ...previous]);
+      onChanged();
       form.reset();
     } catch (error) {
       setNotice(message(error));

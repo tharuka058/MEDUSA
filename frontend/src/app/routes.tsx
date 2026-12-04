@@ -9,6 +9,8 @@ import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, 
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import { ReportingWorkspace } from "../features/reporting/ReportingWorkspace";
 import { AdvancedWorkspace } from "../features/advanced/AdvancedWorkspace";
+import { Academy } from "../features/prevention/Academy";
+import { ExposureResponse, Firewall, PrivacyAudit } from "../features/prevention/Prevention";
 import { RecoveryWorkspace, ResourcesWorkspace, TrustedCircle } from "../features/reporting/SupportWorkspaces";
 import {
   createBrowserRouter,
@@ -515,12 +517,13 @@ const modules: { label: string; path: string; icon: IconName }[] = [
   { label: "Attack Chain", path: "/app/attack-chain", icon: "network" },
   { label: "Evidence Vault", path: "/app/vault", icon: "vault" },
   { label: "Recovery Centre", path: "/app/recovery", icon: "heart" },
-  { label: "Identity Shield", path: "/app/module/identity-shield", icon: "shield" },
+  { label: "Identity Firewall", path: "/app/module/identity-shield", icon: "shield" },
   { label: "Harassment Radar", path: "/app/module/harassment-radar", icon: "activity" },
   { label: "Deepfake Scan", path: "/app/module/deepfake-scan", icon: "eye" },
   { label: "Impersonation Watch", path: "/app/module/impersonation-watch", icon: "user" },
   { label: "Doxxing Defense", path: "/app/module/doxxing-defense", icon: "pin" },
-  { label: "Account Monitor", path: "/app/module/account-monitor", icon: "activity" },
+  { label: "Privacy Audit", path: "/app/module/account-monitor", icon: "activity" },
+  { label: "Exposure Response", path: "/app/module/exposure-response", icon: "plan" },
   { label: "Threat Map", path: "/app/module/threat-map", icon: "map" },
   { label: "Safety Plan", path: "/app/module/safety-plan", icon: "plan" },
   { label: "Trusted Circle", path: "/app/module/trusted-circle", icon: "users" },
@@ -667,6 +670,10 @@ function ModulePage() {
   if (slug === "deepfake-scan") return <div className="page"><AdvancedWorkspace key="image" mode="image" /></div>;
   if (slug === "impersonation-watch") return <div className="page"><AdvancedWorkspace key="profile" mode="profile" /></div>;
   if (slug === "conversation-patterns") return <div className="page"><AdvancedWorkspace key="conversation" mode="conversation" /></div>;
+  if (slug === "identity-shield" || slug === "doxxing-defense") return <Firewall />;
+  if (slug === "account-monitor" || slug === "privacy-audit") return <PrivacyAudit />;
+  if (slug === "learning-hub") return <Academy />;
+  if (slug === "exposure-response") return <ExposureResponse />;
   return <div className="page module-page">
     <PageHeader eyebrow="MEDUSA Protection Suite" title={module.label} text={`See how ${module.label} can help you.`} actions={<button className="button small"><Icon name="spark" size={17}/>Preview check</button>}/>
     <div className="module-hero"><div className="module-symbol"><Icon name={module.icon} size={38}/><i/><i/></div><div><span className="live-pill"><i/>Feature demonstration</span><h2>Explore {module.label.toLowerCase()}.</h2><p>See your signals. Understand the risk. Choose a clear next step.</p><button className="soft-button">View feature details <Icon name="arrow" size={15}/></button></div></div>

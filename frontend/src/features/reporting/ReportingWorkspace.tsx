@@ -113,7 +113,7 @@ export function ReportingWorkspace({ local = [], vaultSignal, initialCase, onClo
   const endpoint = `/cases/${caseId}/reports`;
   useEffect(() => {
     setRecords(null);
-    setSelection(blank());
+    setSelection(params.get("template") === "private_disclosure" ? { ...blank(), template: "private_disclosure" } : blank());
     setReportId(null);
     setPreview(null);
     setStatement("");
