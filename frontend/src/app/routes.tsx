@@ -1,393 +1,30 @@
+import { useLocalizedDocument, type Language } from "./i18n";
 import { DetectionWorkspace } from "../features/analysis/DetectionWorkspace";
 import { EvidenceVault } from "../features/vault/Vault";
 import { PrivacyControls, PrivacyProvider, QuickExit } from "../features/vault/PrivacyControls";
-import { lockEvidenceViews } from "../features/vault/privacy";
+import { lockEvidenceViews, QUICK_EXIT_EVENT } from "../features/vault/privacy";
+import { useOnline } from "../features/offline/network";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
-import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
-import { ReportingWorkspace } from "../features/reporting/ReportingWorkspace";
-import { AdvancedWorkspace } from "../features/advanced/AdvancedWorkspace";
-import { Academy } from "../features/prevention/Academy";
 import { ExposureResponse, Firewall, PrivacyAudit } from "../features/prevention/Prevention";
 import { RecoveryWorkspace, ResourcesWorkspace, TrustedCircle } from "../features/reporting/SupportWorkspaces";
 import {
   createBrowserRouter,
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
   useParams,
 } from "react-router";
 
-type Language = "en" | "si" | "ta";
-
-const translations: Record<string, [string, string]> = {
-  "Home": ["මුල් පිටුව", "முகப்பு"],
-  "Dashboard": ["උපකරණ පුවරුව", "கட்டுப்பாட்டுப் பலகை"],
-  "Platform": ["වේදිකාව", "தளம்"],
-  "Safety": ["ආරක්ෂාව", "பாதுகாப்பு"],
-  "Our mission": ["අපේ මෙහෙවර", "எங்கள் நோக்கம்"],
-  "Smart online safety for women": ["කාන්තාවන් සඳහා බුද්ධිමත් සබැඳි ආරක්ෂාව", "பெண்களுக்கான அறிவார்ந்த இணையப் பாதுகாப்பு"],
-  "Your Identity.": ["ඔබේ අනන්‍යතාව.", "உங்கள் அடையாளம்."],
-  "Your Safety.": ["ඔබේ ආරක්ෂාව.", "உங்கள் பாதுகாப்பு."],
-  "Your Power.": ["ඔබේ ශක්තිය.", "உங்கள் சக்தி."],
-  "Spot online abuse. Save proof. Get clear help. Your privacy comes first.": ["සබැඳි අපයෝජනය හඳුනාගන්න. සාක්ෂි සුරකින්න. පැහැදිලි උදව් ලබාගන්න. ඔබේ පෞද්ගලිකත්වය මුල් තැනයි.", "இணையத் துஷ்பிரயோகத்தைக் கண்டறியுங்கள். ஆதாரத்தைச் சேமியுங்கள். தெளிவான உதவியைப் பெறுங்கள். உங்கள் தனியுரிமை முதலில்."],
-  "Get started": ["අරඹන්න", "தொடங்குங்கள்"],
-  "See how it works": ["එය ක්‍රියා කරන ආකාරය බලන්න", "இது எவ்வாறு செயல்படுகிறது என்பதைப் பாருங்கள்"],
-  "Designed for safer digital lives": ["වඩා ආරක්ෂිත ඩිජිටල් ජීවිත සඳහා", "பாதுகாப்பான டிஜிட்டல் வாழ்க்கைக்காக"],
-  "Privacy-first product vision": ["පෞද්ගලිකත්වයට මුල් තැන", "தனியுரிமை முதன்மை"],
-  "Spot": ["හඳුනාගන්න", "கண்டறியுங்கள்"],
-  "Find signs of online harm": ["සබැඳි හානියේ සලකුණු සොයන්න", "இணையத் தீங்கின் அறிகுறிகளைக் கண்டறியுங்கள்"],
-  "Understand": ["තේරුම් ගන්න", "புரிந்துகொள்ளுங்கள்"],
-  "See how events may connect": ["සිදුවීම් සම්බන්ධ විය හැකි ආකාරය බලන්න", "நிகழ்வுகள் எவ்வாறு இணையலாம் என்பதைப் பாருங்கள்"],
-  "Save": ["සුරකින්න", "சேமியுங்கள்"],
-  "Keep your proof in one place": ["ඔබේ සාක්ෂි එකම තැනක තබන්න", "உங்கள் ஆதாரத்தை ஒரே இடத்தில் வைத்திருங்கள்"],
-  "Recover": ["නැවත සවිමත් වන්න", "மீளுங்கள்"],
-  "Find help and next steps": ["උදව් සහ ඊළඟ පියවර සොයන්න", "உதவியையும் அடுத்த படிகளையும் கண்டறியுங்கள்"],
-  "One safe space": ["එක් ආරක්ෂිත අවකාශයක්", "ஒரே பாதுகாப்பான இடம்"],
-  "See the": ["බලන්න", "பாருங்கள்"],
-  "whole picture.": ["සම්පූර්ණ දසුන.", "முழுப் படத்தையும்."],
-  "MEDUSA brings your safety tools together. Each step is clear and easy to follow.": ["MEDUSA ඔබේ ආරක්ෂණ මෙවලම් එකට ගෙන එයි. සෑම පියවරක්ම පැහැදිලි සහ පහසුයි.", "MEDUSA உங்கள் பாதுகாப்புக் கருவிகளை ஒன்றிணைக்கிறது. ஒவ்வொரு படியும் தெளிவாகவும் எளிதாகவும் இருக்கும்."],
-  "Know what’s real.": ["සැබෑ දේ දැනගන්න.", "உண்மையானதை அறியுங்கள்."],
-  "Know what to do.": ["කළ යුතු දේ දැනගන්න.", "என்ன செய்ய வேண்டும் என்பதை அறியுங்கள்."],
-  "Analysis interface preview": ["විශ්ලේෂණ අතුරුමුහුණත් පෙරදසුන", "பகுப்பாய்வு இடைமுக முன்னோட்டம்"],
-  "Attack-Chain Intelligence": ["ප්‍රහාර දාම බුද්ධිය", "தாக்குதல் தொடர் நுண்ணறிவு"],
-  "See the pattern,": ["රටාව බලන්න,", "முறையைப் பாருங்கள்,"],
-  "not just the incident.": ["සිදුවීම පමණක් නොවේ.", "சம்பவத்தை மட்டும் அல்ல."],
-  "You don’t have to": ["ඔබට තනිවම", "நீங்கள் தனியாக"],
-  "navigate it alone.": ["මෙය කරන්න අවශ්‍ය නැහැ.", "இதைச் சமாளிக்க வேண்டியதில்லை."],
-  "Personal safety plan": ["පුද්ගලික ආරක්ෂිත සැලැස්ම", "தனிப்பட்ட பாதுகாப்புத் திட்டம்"],
-  "Trauma-informed support": ["කම්පන සංවේදී සහාය", "மனஅதிர்வு உணர்வுள்ள ஆதரவு"],
-  "Legal guidance": ["නීතිමය මගපෙන්වීම", "சட்ட வழிகாட்டுதல்"],
-  "Safety is a right. Technology should protect it.": ["ආරක්ෂාව අයිතියකි. තාක්ෂණය එය රැකිය යුතුය.", "பாதுகாப்பு ஓர் உரிமை. தொழில்நுட்பம் அதைப் பாதுகாக்க வேண்டும்."],
-  "Intelligent protection": ["බුද්ධිමත් ආරක්ෂාව", "நுண்ணறிவுப் பாதுகாப்பு"],
-  "Protection suite": ["ආරක්ෂණ මෙවලම්", "பாதுகாப்புத் தொகுப்பு"],
-  "Overview": ["දළ විශ්ලේෂණය", "மேலோட்டம்"],
-  "AI Detection": ["AI හඳුනාගැනීම", "AI கண்டறிதல்"],
-  "Attack Chain": ["ප්‍රහාර දාමය", "தாக்குதல் தொடர்"],
-  "Evidence Vault": ["සාක්ෂි ගබඩාව", "ஆதாரப் பெட்டகம்"],
-  "Recovery Centre": ["ප්‍රතිසාධන මධ්‍යස්ථානය", "மீட்பு மையம்"],
-  "Identity Shield": ["අනන්‍යතා පලිහ", "அடையாளக் கவசம்"],
-  "Harassment Radar": ["හිරිහැර රේඩාර්", "துன்புறுத்தல் ரேடார்"],
-  "Deepfake Scan": ["ඩීප්ෆේක් පරීක්ෂාව", "டீப்ஃபேக் சோதனை"],
-  "Impersonation Watch": ["ව්‍යාජ නිරූපණ නිරීක්ෂණය", "ஆள்மாறாட்டக் கண்காணிப்பு"],
-  "Doxxing Defense": ["ඩොක්සිං ආරක්ෂාව", "தகவல் கசிவு பாதுகாப்பு"],
-  "Account Monitor": ["ගිණුම් නිරීක්ෂණය", "கணக்கு கண்காணிப்பு"],
-  "Threat Map": ["තර්ජන සිතියම", "அச்சுறுத்தல் வரைபடம்"],
-  "Safety Plan": ["ආරක්ෂිත සැලැස්ම", "பாதுகாப்புத் திட்டம்"],
-  "Trusted Circle": ["විශ්වාසනීය කවය", "நம்பக வட்டம்"],
-  "Incident Log": ["සිදුවීම් සටහන", "சம்பவப் பதிவு"],
-  "Legal Resources": ["නීතිමය සම්පත්", "சட்ட வளங்கள்"],
-  "Learning Hub": ["ඉගෙනුම් මධ්‍යස්ථානය", "கற்றல் மையம்"],
-  "Integrations": ["ඒකාබද්ධ කිරීම්", "ஒருங்கிணைப்புகள்"],
-  "Settings": ["සැකසුම්", "அமைப்புகள்"],
-  "Privacy controls": ["පෞද්ගලිකත්ව පාලන", "தனியுரிமைக் கட்டுப்பாடுகள்"],
-  "Designed for private use": ["පුද්ගලික භාවිතය සඳහා නිර්මාණය කර ඇත", "தனிப்பட்ட பயன்பாட்டிற்காக வடிவமைக்கப்பட்டது"],
-  "Good morning, Amara": ["සුබ උදෑසනක්, අමරා", "காலை வணக்கம், அமரா"],
-  "Your online safety. All in one place.": ["ඔබේ සබැඳි ආරක්ෂාව. සියල්ල එකම තැනක.", "உங்கள் இணையப் பாதுகாப்பு. அனைத்தும் ஒரே இடத்தில்."],
-  "Protect your identity. Save proof. Find support.": ["ඔබේ අනන්‍යතාව ආරක්ෂා කරන්න. සාක්ෂි සුරකින්න. සහාය සොයන්න.", "உங்கள் அடையாளத்தைப் பாதுகாக்கவும். ஆதாரத்தைச் சேமிக்கவும். உதவி பெறவும்."],
-  "Safety plan": ["ආරක්ෂිත සැලැස්ම", "பாதுகாப்புத் திட்டம்"],
-  "Open scan demo": ["පරීක්ෂණ ආදර්ශය විවෘත කරන්න", "சோதனை மாதிரியைத் திற"],
-  "Product overview": ["නිෂ්පාදන දළ විශ්ලේෂණය", "தயாரிப்பு மேலோட்டம்"],
-  "Your safety tools are ready": ["ඔබේ ආරක්ෂණ මෙවලම් සූදානම්", "உங்கள் பாதுகாப்புக் கருவிகள் தயார்"],
-  "Choose a tool below. Start when you are ready.": ["පහත මෙවලමක් තෝරන්න. ඔබ සූදානම් වූ විට අරඹන්න.", "கீழே ஒரு கருவியைத் தேர்வு செய்யுங்கள். தயாரானதும் தொடங்குங்கள்."],
-  "Experience": ["අත්දැකීම", "அனுபவம்"],
-  "19 connected modules": ["සම්බන්ධිත මොඩියුල 19", "19 இணைந்த தொகுதிகள்"],
-  "Incident reports": ["සිදුවීම් වාර්තා", "சம்பவ அறிக்கைகள்"],
-  "Evidence items": ["සාක්ෂි අයිතම", "ஆதார உருப்படிகள்"],
-  "Pending review": ["සමාලෝචනයට නියමිත", "மதிப்பாய்வு நிலுவையில்"],
-  "Trusted contacts": ["විශ්වාසනීය සම්බන්ධතා", "நம்பகத் தொடர்புகள்"],
-  "Sample records": ["නියැදි වාර්තා", "மாதிரிப் பதிவுகள்"],
-  "Needs attention": ["අවධානය අවශ්‍යයි", "கவனம் தேவை"],
-  "Example circle": ["උදාහරණ කවය", "மாதிரி வட்டம்"],
-  "Example intelligence": ["උදාහරණ බුද්ධිය", "மாதிரி நுண்ணறிவு"],
-  "Protection activity": ["ආරක්ෂණ ක්‍රියාකාරකම්", "பாதுகாப்புச் செயல்பாடு"],
-  "Last 7 days": ["පසුගිය දින 7", "கடந்த 7 நாட்கள்"],
-  "Last 30 days": ["පසුගිය දින 30", "கடந்த 30 நாட்கள்"],
-  "Timeline": ["කාලරේඛාව", "காலவரிசை"],
-  "Recent activity": ["මෑත ක්‍රියාකාරකම්", "சமீபத்திய செயல்பாடு"],
-  "View all": ["සියල්ල බලන්න", "அனைத்தையும் காண்க"],
-  "Full identity scan complete": ["සම්පූර්ණ අනන්‍යතා පරීක්ෂාව අවසන්", "முழு அடையாளச் சோதனை முடிந்தது"],
-  "Impersonation reviewed": ["ව්‍යාජ නිරූපණය සමාලෝචනය කළා", "ஆள்மாறாட்டம் மதிப்பாய்வு செய்யப்பட்டது"],
-  "Evidence encrypted": ["සාක්ෂි සංකේතනය කර ඇත", "ஆதாரம் குறியாக்கப்பட்டது"],
-  "Trusted contact updated": ["විශ්වාසනීය සම්බන්ධතාව යාවත්කාලීන කළා", "நம்பகத் தொடர்பு புதுப்பிக்கப்பட்டது"],
-  "Recommended for you": ["ඔබ සඳහා නිර්දේශිතයි", "உங்களுக்கான பரிந்துரைகள்"],
-  "Simple steps to stay safer": ["වඩා ආරක්ෂිත වීමට සරල පියවර", "பாதுகாப்பாக இருக்க எளிய படிகள்"],
-  "View all recommendations": ["සියලු නිර්දේශ බලන්න", "அனைத்து பரிந்துரைகளையும் காண்க"],
-  "Check your public profiles": ["ඔබේ පොදු පැතිකඩ පරීක්ෂා කරන්න", "உங்கள் பொது சுயவிவரங்களைச் சரிபார்க்கவும்"],
-  "Add people you trust": ["ඔබ විශ්වාස කරන අය එක් කරන්න", "நீங்கள் நம்பும் நபர்களைச் சேர்க்கவும்"],
-  "Learn to spot fake content": ["ව්‍යාජ අන්තර්ගතය හඳුනාගන්න ඉගෙන ගන්න", "போலி உள்ளடக்கத்தைக் கண்டறிய கற்றுக்கொள்ளுங்கள்"],
-  "Start check": ["පරීක්ෂාව අරඹන්න", "சோதனையைத் தொடங்கு"],
-  "Add contacts": ["සම්බන්ධතා එක් කරන්න", "தொடர்புகளைச் சேர்"],
-  "Learn more": ["තව දැනගන්න", "மேலும் அறிக"],
-  "MEDUSA Intelligence Demo": ["MEDUSA බුද්ධි ආදර්ශය", "MEDUSA நுண்ணறிவு மாதிரி"],
-  "AI Detection Centre": ["AI හඳුනාගැනීමේ මධ්‍යස්ථානය", "AI கண்டறிதல் மையம்"],
-  "Try a sample content check. This is only a demo.": ["නියැදි අන්තර්ගත පරීක්ෂාවක් කරන්න. මෙය ආදර්ශයක් පමණි.", "மாதிரி உள்ளடக்கச் சோதனையை முயற்சிக்கவும். இது ஒரு விளக்க மாதிரி மட்டுமே."],
-  "Interface preview": ["අතුරුමුහුණත් පෙරදසුන", "இடைமுக முன்னோட்டம்"],
-  "New analysis": ["නව විශ්ලේෂණය", "புதிய பகுப்பாய்வு"],
-  "What do you want to check?": ["ඔබට පරීක්ෂා කිරීමට අවශ්‍ය කුමක්ද?", "நீங்கள் எதைச் சோதிக்க விரும்புகிறீர்கள்?"],
-  "Image": ["රූපය", "படம்"],
-  "Video": ["වීඩියෝ", "காணொளி"],
-  "Audio": ["ශ්‍රව්‍ය", "ஒலி"],
-  "Message": ["පණිවිඩය", "செய்தி"],
-  "Drop a file here": ["ගොනුවක් මෙහි දමන්න", "கோப்பை இங்கே இடுங்கள்"],
-  "Ready for private analysis": ["පුද්ගලික විශ්ලේෂණයට සූදානම්", "தனிப்பட்ட பகுப்பாய்வுக்குத் தயார்"],
-  "Demonstration only.": ["නිරූපණයක් පමණි.", "விளக்க மாதிரி மட்டுமே."],
-  "Your file is not uploaded or checked.": ["ඔබේ ගොනුව උඩුගත හෝ පරීක්ෂා නොකෙරේ.", "உங்கள் கோப்பு பதிவேற்றப்படவோ சோதிக்கப்படவோ இல்லை."],
-  "Preview analysis flow": ["විශ්ලේෂණ ක්‍රියාවලිය පෙරදසුන් කරන්න", "பகுப்பாய்வு ஓட்டத்தை முன்னோட்டமிடு"],
-  "Running demonstration…": ["නිරූපණය ක්‍රියාත්මකයි…", "விளக்க மாதிரி இயங்குகிறது…"],
-  "Example result": ["උදාහරණ ප්‍රතිඵලය", "மாதிரி முடிவு"],
-  "Sample result": ["නියැදි ප්‍රතිඵලය", "மாதிரி முடிவு"],
-  "These sample scores show how a result may look.": ["මෙම නියැදි ලකුණු ප්‍රතිඵලයක් පෙනෙන ආකාරය පෙන්වයි.", "இந்த மாதிரி மதிப்பெண்கள் ஒரு முடிவு எப்படி இருக்கும் என்பதைக் காட்டுகின்றன."],
-  "Visual integrity": ["දෘශ්‍ය අඛණ්ඩතාව", "காட்சி ஒருமைப்பாடு"],
-  "Metadata consistency": ["පාරදත්ත අනුකූලතාව", "மெட்டாடேட்டா ஒத்திசைவு"],
-  "AI generation likelihood": ["AI ජනන සම්භාවිතාව", "AI உருவாக்க வாய்ப்பு"],
-  "Explore result layout": ["ප්‍රතිඵල සැලැස්ම ගවේෂණය කරන්න", "முடிவு அமைப்பை ஆராயுங்கள்"],
-  "Analysis history": ["විශ්ලේෂණ ඉතිහාසය", "பகுப்பாய்வு வரலாறு"],
-  "Your recent checks": ["ඔබේ මෑත පරීක්ෂණ", "உங்கள் சமீபத்திய சோதனைகள்"],
-  "Flagship intelligence workspace": ["ප්‍රමුඛ බුද්ධි වැඩබිම", "முதன்மை நுண்ணறிவுப் பணியிடம்"],
-  "Digital Abuse": ["ඩිජිටල් අපයෝජනය", "டிஜிட்டல் துஷ்பிரயோகம்"],
-  "See how separate events may be linked.": ["වෙන වෙන සිදුවීම් සම්බන්ධ විය හැකි ආකාරය බලන්න.", "தனித்தனி நிகழ்வுகள் எவ்வாறு இணைக்கப்படலாம் என்பதைப் பாருங்கள்."],
-  "Scenario demonstration": ["සිද්ධි නිරූපණය", "சூழல் விளக்க மாதிரி"],
-  "Export intelligence": ["බුද්ධි තොරතුරු අපනයනය", "நுண்ணறிவை ஏற்றுமதி செய்"],
-  "Active chain": ["සක්‍රිය දාමය", "செயலில் உள்ள தொடர்"],
-  "Risk trajectory": ["අවදානම් ගමන්මග", "ஆபத்துப் போக்கு"],
-  "Platforms observed": ["නිරීක්ෂිත වේදිකා", "கண்காணிக்கப்பட்ட தளங்கள்"],
-  "First detected": ["මුලින් හඳුනාගත්තේ", "முதலில் கண்டறியப்பட்டது"],
-  "Initial contact": ["මුල් සම්බන්ධතාව", "ஆரம்பத் தொடர்பு"],
-  "Social engineering": ["සමාජ ඉංජිනේරුකරණය", "சமூகப் பொறியியல்"],
-  "Identity exposure": ["අනන්‍යතා නිරාවරණය", "அடையாள வெளிப்பாடு"],
-  "Impersonation": ["ව්‍යාජ නිරූපණය", "ஆள்மாறாட்டம்"],
-  "Harassment": ["හිරිහැර", "துன்புறுத்தல்"],
-  "Sample AI insight": ["නියැදි AI අවබෝධය", "மாதிரி AI நுண்ணறிவு"],
-  "These events may be part of the same pattern.": ["මෙම සිදුවීම් එකම රටාවේ කොටස් විය හැක.", "இந்த நிகழ்வுகள் ஒரே முறையின் பகுதிகளாக இருக்கலாம்."],
-  "This is sample data.": ["මෙය නියැදි දත්තයි.", "இது மாதிரித் தரவு."],
-  "High relevance": ["ඉහළ අදාළත්වය", "அதிக தொடர்பு"],
-  "This event may be linked to the same pattern.": ["මෙම සිදුවීම එම රටාවට සම්බන්ධ විය හැක.", "இந்த நிகழ்வு அதே முறையுடன் இணைக்கப்பட்டிருக்கலாம்."],
-  "Correlated evidence": ["සම්බන්ධිත සාක්ෂි", "தொடர்புடைய ஆதாரம்"],
-  "Open full evidence": ["සම්පූර්ණ සාක්ෂි විවෘත කරන්න", "முழு ஆதாரத்தைத் திற"],
-  "Evidence management concept": ["සාක්ෂි කළමනාකරණ සංකල්පය", "ஆதார மேலாண்மைக் கருத்து"],
-  "Sort, review, and export your online evidence.": ["ඔබේ සබැඳි සාක්ෂි වර්ග කර, සමාලෝචනය කර, අපනයනය කරන්න.", "உங்கள் இணைய ஆதாரத்தை வரிசைப்படுத்தி, மதிப்பாய்வு செய்து, ஏற்றுமதி செய்யுங்கள்."],
-  "Unlock preview": ["පෙරදසුන අගුළු හරින්න", "முன்னோட்டத்தைத் திற"],
-  "Lock preview": ["පෙරදසුන අගුළු දමන්න", "முன்னோட்டத்தைப் பூட்டு"],
-  "Add sample": ["නියැදියක් එක් කරන්න", "மாதிரியைச் சேர்"],
-  "Preview locked": ["පෙරදසුන අගුළු දමා ඇත", "முன்னோட்டம் பூட்டப்பட்டது"],
-  "Interface demonstration": ["අතුරුමුහුණත් නිරූපණය", "இடைமுக விளக்க மாதிரி"],
-  "Your evidence, kept in one place": ["ඔබේ සාක්ෂි එකම තැනක", "உங்கள் ஆதாரம் ஒரே இடத்தில்"],
-  "Demo only. No files are uploaded or saved.": ["ආදර්ශයක් පමණි. කිසිදු ගොනුවක් උඩුගත හෝ සුරකින්නේ නැත.", "விளக்க மாதிரி மட்டுமே. கோப்புகள் பதிவேற்றப்படவோ சேமிக்கப்படவோ இல்லை."],
-  "sample items": ["නියැදි අයිතම", "மாதிரி உருப்படிகள்"],
-  "All items": ["සියලු අයිතම", "அனைத்து உருப்படிகள்"],
-  "Images": ["රූප", "படங்கள்"],
-  "Messages": ["පණිවිඩ", "செய்திகள்"],
-  "Sample evidence card": ["නියැදි සාක්ෂි කාඩ්පත", "மாதிரி ஆதார அட்டை"],
-  "Your pace. Your choices.": ["ඔබේ වේගය. ඔබේ තේරීම්.", "உங்கள் வேகம். உங்கள் தேர்வுகள்."],
-  "Find clear next steps and people who can help.": ["පැහැදිලි ඊළඟ පියවර සහ උදව් කළ හැකි අය සොයන්න.", "தெளிவான அடுத்த படிகளையும் உதவக்கூடிய நபர்களையும் கண்டறியுங்கள்."],
-  "Trauma-informed": ["කම්පන සංවේදී", "மனஅதிர்வு உணர்வுடன்"],
-  "A quick check-in": ["කෙටි විමසුමක්", "ஒரு சிறிய நல விசாரிப்பு"],
-  "How are you feeling today?": ["අද ඔබට හැඟෙන්නේ කොහොමද?", "இன்று நீங்கள் எப்படி உணர்கிறீர்கள்?"],
-  "Only you can see this choice.": ["මෙම තේරීම දැකිය හැක්කේ ඔබට පමණි.", "இந்தத் தேர்வை நீங்கள் மட்டுமே பார்க்க முடியும்."],
-  "Overwhelmed": ["අතිශයින් පීඩිතයි", "மிகுந்த அழுத்தம்"],
-  "Uncertain": ["අවිනිශ්චිතයි", "நிச்சயமில்லை"],
-  "Steady": ["ස්ථාවරයි", "நிலையாக"],
-  "Stronger": ["වඩා ශක්තිමත්", "மேலும் வலிமையாக"],
-  "Take a moment": ["මොහොතක් ගන්න", "சிறிது நேரம் எடுத்துக்கொள்ளுங்கள்"],
-  "Your next step": ["ඔබේ ඊළඟ පියවර", "உங்கள் அடுத்த படி"],
-  "Continue your safety plan": ["ඔබේ ආරක්ෂිත සැලැස්ම දිගටම කරගෙන යන්න", "உங்கள் பாதுகாப்புத் திட்டத்தைத் தொடருங்கள்"],
-  "You have finished three of five sample steps.": ["ඔබ නියැදි පියවර පහෙන් තුනක් අවසන් කර ඇත.", "ஐந்து மாதிரிப் படிகளில் மூன்றை முடித்துள்ளீர்கள்."],
-  "Continue plan": ["සැලැස්ම දිගටම කරගෙන යන්න", "திட்டத்தைத் தொடருங்கள்"],
-  "People you trust": ["ඔබ විශ්වාස කරන අය", "நீங்கள் நம்பும் நபர்கள்"],
-  "Your support circle": ["ඔබේ සහාය කවය", "உங்கள் ஆதரவு வட்டம்"],
-  "Keep your trusted contacts in one place.": ["ඔබේ විශ්වාසනීය සම්බන්ධතා එකම තැනක තබා ගන්න.", "உங்கள் நம்பகத் தொடர்புகளை ஒரே இடத்தில் வைத்திருங்கள்."],
-  "Manage sample contacts": ["නියැදි සම්බන්ධතා කළමනාකරණය", "மாதிரித் தொடர்புகளை நிர்வகி"],
-  "Know your options": ["ඔබේ විකල්ප දැනගන්න", "உங்கள் விருப்பங்களை அறியுங்கள்"],
-  "Practical & legal guidance": ["ප්‍රායෝගික සහ නීතිමය මගපෙන්වීම", "நடைமுறை மற்றும் சட்ட வழிகாட்டுதல்"],
-  "Find useful information for your location.": ["ඔබේ ස්ථානයට ප්‍රයෝජනවත් තොරතුරු සොයන්න.", "உங்கள் இடத்திற்கான பயனுள்ள தகவலைக் கண்டறியுங்கள்."],
-  "Documenting incidents": ["සිදුවීම් ලේඛනගත කිරීම", "சம்பவங்களை ஆவணப்படுத்துதல்"],
-  "Reporting platform abuse": ["වේදිකා අපයෝජනය වාර්තා කිරීම", "தளத் துஷ்பிரயோகத்தைப் புகாரளித்தல்"],
-  "Finding local support": ["දේශීය සහාය සොයාගැනීම", "உள்ளூர் ஆதரவைக் கண்டறிதல்"],
-  "Explore resources": ["සම්පත් ගවේෂණය කරන්න", "வளங்களை ஆராயுங்கள்"],
-  "Need immediate support?": ["වහාම සහාය අවශ්‍යද?", "உடனடி ஆதரவு தேவையா?"],
-  "Find support now": ["දැන් සහාය සොයන්න", "இப்போது ஆதரவைப் பெறுங்கள்"],
-  "MEDUSA Protection Suite": ["MEDUSA ආරක්ෂණ මෙවලම්", "MEDUSA பாதுகாப்புத் தொகுப்பு"],
-  "Preview check": ["පරීක්ෂාව පෙරදසුන් කරන්න", "சோதனையை முன்னோட்டமிடு"],
-  "Feature demonstration": ["විශේෂාංග නිරූපණය", "அம்ச விளக்க மாதிரி"],
-  "See your signals. Understand the risk. Choose a clear next step.": ["ඔබේ සංඥා බලන්න. අවදානම තේරුම් ගන්න. පැහැදිලි ඊළඟ පියවරක් තෝරන්න.", "உங்கள் சமிக்ஞைகளைப் பாருங்கள். ஆபத்தைப் புரிந்துகொள்ளுங்கள். தெளிவான அடுத்த படியைத் தேர்வு செய்யுங்கள்."],
-  "View feature details": ["විශේෂාංග විස්තර බලන්න", "அம்ச விவரங்களைக் காண்க"],
-  "Feature status": ["විශේෂාංග තත්ත්වය", "அம்ச நிலை"],
-  "Preview": ["පෙරදසුන", "முன்னோட்டம்"],
-  "Concept interface": ["සංකල්ප අතුරුමුහුණත", "கருத்து இடைமுகம்"],
-  "Sample signals": ["නියැදි සංඥා", "மாதிரி சமிக்ஞைகள்"],
-  "Illustrative data": ["නිදර්ශන දත්ත", "விளக்கத் தரவு"],
-  "Example actions": ["උදාහරණ ක්‍රියා", "மாதிரி செயல்கள்"],
-  "Demonstration": ["නිරූපණය", "விளக்க மாதிரி"],
-  "MEDUSA AI insight": ["MEDUSA AI අවබෝධය", "MEDUSA AI நுண்ணறிவு"],
-  "Clear steps. No confusion.": ["පැහැදිලි පියවර. ව්‍යාකූලතාවක් නැහැ.", "தெளிவான படிகள். குழப்பம் இல்லை."],
-  "MEDUSA turns complex signals into short, useful guidance.": ["MEDUSA සංකීර්ණ සංඥා කෙටි, ප්‍රයෝජනවත් මගපෙන්වීමක් බවට පත් කරයි.", "MEDUSA சிக்கலான சமிக்ஞைகளைச் சுருக்கமான, பயனுள்ள வழிகாட்டுதலாக மாற்றுகிறது."],
-  "Return to dashboard": ["දළ විශ්ලේෂණයට ආපසු යන්න", "முகப்பிற்குத் திரும்பு"],
-  "Identity protection": ["අනන්‍යතා ආරක්ෂාව", "அடையாளப் பாதுகாப்பு"],
-  "Feature preview": ["විශේෂාංග පෙරදසුන", "அம்ச முன்னோட்டம்"],
-  "Explore": ["ගවේෂණය", "ஆராயுங்கள்"],
-  "AI analysis": ["AI විශ්ලේෂණය", "AI பகுப்பாய்வு"],
-  "Demo interface": ["ආදර්ශ අතුරුමුහුණත", "மாதிரி இடைமுகம்"],
-  "Demo": ["ආදර්ශය", "மாதிரி"],
-  "Attack-Chain": ["ප්‍රහාර දාමය", "தாக்குதல் தொடர்"],
-  "Elevated ↑": ["ඉහළ ගිය ↑", "உயர்ந்துள்ளது ↑"],
-  "05 stages": ["අදියර 05", "05 நிலைகள்"],
-  "12 days ago": ["දින 12 කට පෙර", "12 நாட்களுக்கு முன்பு"],
-  "Unknown account": ["නාඳුනන ගිණුම", "அறியப்படாத கணக்கு"],
-  "Trust manipulation": ["විශ්වාසය අවභාවිතය", "நம்பிக்கை மோசடி"],
-  "Personal data found": ["පුද්ගලික දත්ත හමුවිය", "தனிப்பட்ட தரவு கண்டறியப்பட்டது"],
-  "Fake profile created": ["ව්‍යාජ පැතිකඩක් සාදන ලදී", "போலி சுயவிவரம் உருவாக்கப்பட்டது"],
-  "Cross-platform": ["වේදිකා හරහා", "பல தளங்களில்"],
-  "Sample case #MD-2026-0419": ["නියැදි සිද්ධිය #MD-2026-0419", "மாதிரி வழக்கு #MD-2026-0419"],
-  "Account screenshot": ["ගිණුම් තිර රුව", "கணக்கு திரைப்பிடிப்பு"],
-  "Message pattern": ["පණිවිඩ රටාව", "செய்தி முறை"],
-  "Cross-platform · 14:41": ["වේදිකා හරහා · 14:41", "பல தளங்களில் · 14:41"],
-  "Network signal": ["ජාල සංඥාව", "பிணைய சமிக்ஞை"],
-  "Matched identifier": ["ගැලපෙන හඳුනාගැනීම", "பொருந்திய அடையாளங்காட்டி"],
-  "or choose a file · up to 100MB": ["හෝ ගොනුවක් තෝරන්න · 100MB දක්වා", "அல்லது கோப்பைத் தேர்ந்தெடுக்கவும் · 100MB வரை"],
-  "Sample result · Image": ["නියැදි ප්‍රතිඵලය · රූපය", "மாதிரி முடிவு · படம்"],
-  "Sample result · Audio": ["නියැදි ප්‍රතිඵලය · ශ්‍රව්‍ය", "மாதிரி முடிவு · ஒலி"],
-  "Sample result · Message": ["නියැදි ප්‍රතිඵලය · පණිවිඩය", "மாதிரி முடிவு · செய்தி"],
-  "Search your evidence…": ["ඔබේ සාක්ෂි සොයන්න…", "உங்கள் ஆதாரத்தைத் தேடுங்கள்…"],
-  "Screenshot": ["තිර රුව", "திரைப்பிடிப்பு"],
-  "Instagram profile": ["Instagram පැතිකඩ", "Instagram சுயவிவரம்"],
-  "Today · 14:32": ["අද · 14:32", "இன்று · 14:32"],
-  "Message export": ["පණිවිඩ අපනයනය", "செய்தி ஏற்றுமதி"],
-  "Conversation thread": ["සංවාද පෙළ", "உரையாடல் தொடர்"],
-  "Yesterday · 21:08": ["ඊයේ · 21:08", "நேற்று · 21:08"],
-  "Audio recording": ["ශ්‍රව්‍ය පටිගත කිරීම", "ஒலிப் பதிவு"],
-  "Voice message": ["හඬ පණිවිඩය", "குரல் செய்தி"],
-  "Web capture": ["වෙබ් ග්‍රහණය", "வலைப் பதிவு"],
-  "Impersonation page": ["ව්‍යාජ නිරූපණ පිටුව", "ஆள்மாறாட்டப் பக்கம்"],
-  "Breathe in · 4 seconds": ["හුස්ම ගන්න · තත්පර 4", "மூச்சை உள்ளிழுக்கவும் · 4 விநாடிகள்"],
-  "8 connected accounts · 08:42": ["සම්බන්ධිත ගිණුම් 8 · 08:42", "8 இணைந்த கணக்குகள் · 08:42"],
-  "Instagram · Yesterday": ["Instagram · ඊයේ", "Instagram · நேற்று"],
-  "4 new items · Mon": ["නව අයිතම 4 · සඳුදා", "4 புதிய உருப்படிகள் · திங்கள்"],
-  "Safety circle · Sun": ["ආරක්ෂක කවය · ඉරිදා", "பாதுகாப்பு வட்டம் · ஞாயிறு"],
-  "2 min setup": ["මිනිත්තු 2 සැකසුම", "2 நிமிட அமைப்பு"],
-  "Safety essential": ["ආරක්ෂක අත්‍යවශ්‍යතාව", "பாதுகாப்பு அத்தியாவசியம்"],
-  "5 min guide": ["මිනිත්තු 5 මගපෙන්වීම", "5 நிமிட வழிகாட்டி"],
-  "Mon": ["සඳු", "திங்"],
-  "Tue": ["අඟ", "செவ்"],
-  "Wed": ["බදා", "புத"],
-  "Thu": ["බ්‍රහ", "வியா"],
-  "Fri": ["සිකු", "வெள்"],
-  "Sat": ["සෙන", "சனி"],
-  "Sun": ["ඉරි", "ஞாயி"],
-};
-
-const originalText = new WeakMap<Text, string>();
-const lastWrittenText = new WeakMap<Text, string>();
-const originalPlaceholder = new WeakMap<Element, string>();
-const lastWrittenPlaceholder = new WeakMap<Element, string>();
-
-const lowercaseTranslations = new Map<string, [string, string]>(
-  Object.entries(translations).map(([key, value]) => [key.toLowerCase(), value])
-);
-
-function translateText(value: string, language: Language) {
-  if (language === "en") return value;
-  const match = value.match(/^(\s*)(.*?)(\s*)$/s);
-  if (!match || !match[2]) return value;
-  const trimmed = match[2];
-  const langIdx = language === "si" ? 0 : 1;
-
-  const exact = translations[trimmed]?.[langIdx];
-  if (exact) return `${match[1]}${exact}${match[3]}`;
-
-  const stageMatch = trimmed.match(/^Stage (\d+) intelligence$/);
-  if (stageMatch) {
-    const stageNum = stageMatch[1];
-    const text = language === "si" ? `අදියර ${stageNum} බුද්ධි තොරතුරු` : `நிலை ${stageNum} நுண்ணறிவு`;
-    return `${match[1]}${text}${match[3]}`;
-  }
-
-  const helpMatch = trimmed.match(/^See how (.+) can help you\.$/);
-  if (helpMatch) {
-    const label = lowercaseTranslations.get(helpMatch[1].toLowerCase())?.[langIdx] ?? helpMatch[1];
-    const text = language === "si" ? `${label} ඔබට උදව් කරන ආකාරය බලන්න.` : `${label} உங்களுக்கு எவ்வாறு உதவும் என்பதைப் பாருங்கள்.`;
-    return `${match[1]}${text}${match[3]}`;
-  }
-
-  const exploreMatch = trimmed.match(/^Explore (.+)\.$/);
-  if (exploreMatch) {
-    const label = lowercaseTranslations.get(exploreMatch[1].toLowerCase())?.[langIdx] ?? exploreMatch[1];
-    const text = language === "si" ? `${label} ගවේෂණය කරන්න.` : `${label} ஆராயுங்கள்.`;
-    return `${match[1]}${text}${match[3]}`;
-  }
-
-  return value;
-}
-
-function useLocalizedDocument(language: Language, rootRef: RefObject<HTMLElement | null>, routeKey: string) {
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-
-    const localizeTextNode = (node: Text) => {
-      const current = node.nodeValue ?? "";
-      if (!originalText.has(node) || (lastWrittenText.has(node) && current !== lastWrittenText.get(node))) {
-        originalText.set(node, current);
-      }
-      const source = originalText.get(node) ?? current;
-      const next = translateText(source, language);
-      lastWrittenText.set(node, next);
-      if (current !== next) node.nodeValue = next;
-    };
-
-    const localizeElementAttributes = (el: Element) => {
-      if (el.hasAttribute("placeholder")) {
-        const current = el.getAttribute("placeholder") ?? "";
-        if (!originalPlaceholder.has(el) || (lastWrittenPlaceholder.has(el) && current !== lastWrittenPlaceholder.get(el))) {
-          originalPlaceholder.set(el, current);
-        }
-        const source = originalPlaceholder.get(el) ?? current;
-        const next = translateText(source, language);
-        lastWrittenPlaceholder.set(el, next);
-        if (current !== next) el.setAttribute("placeholder", next);
-      }
-    };
-
-    const localize = (target: Node) => {
-      if (target.nodeType === Node.TEXT_NODE) {
-        localizeTextNode(target as Text);
-        return;
-      }
-      if (target instanceof Element) {
-        localizeElementAttributes(target);
-        target.querySelectorAll("[placeholder]").forEach(localizeElementAttributes);
-      }
-      const walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
-      let node = walker.nextNode() as Text | null;
-      while (node) {
-        localizeTextNode(node);
-        node = walker.nextNode() as Text | null;
-      }
-    };
-
-    localize(root);
-    const observer = new MutationObserver((mutations) => {
-      mutations.forEach((mutation) => {
-        mutation.addedNodes.forEach(localize);
-        if (mutation.type === "characterData") localize(mutation.target);
-        if (mutation.type === "attributes" && mutation.target instanceof Element) {
-          localizeElementAttributes(mutation.target);
-        }
-      });
-    });
-    observer.observe(root, {
-      childList: true,
-      characterData: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["placeholder"],
-    });
-    return () => observer.disconnect();
-  }, [language, rootRef, routeKey]);
-}
+const AdvancedWorkspace = lazy(() => import("../features/advanced/AdvancedWorkspace").then((module) => ({ default: module.AdvancedWorkspace })));
+const ReportingWorkspace = lazy(() => import("../features/reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
+const OfflineWorkspace = lazy(() => import("../features/offline/OfflineWorkspace").then((module) => ({ default: module.OfflineWorkspace })));
+const Academy = lazy(() => import("../features/prevention/Academy").then((module) => ({ default: module.Academy })));
 
 type Theme = "light" | "dark";
 
@@ -420,6 +57,12 @@ function RootLayout() {
   const [language, setLanguage] = useState<Language>(readStoredLanguage);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
+  const [exited, setExited] = useState(false);
+  useEffect(() => {
+    const clear = () => setExited(true);
+    window.addEventListener(QUICK_EXIT_EVENT, clear);
+    return () => window.removeEventListener(QUICK_EXIT_EVENT, clear);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -447,7 +90,7 @@ function RootLayout() {
   return (
     <PreferencesContext.Provider value={value}>
       <div ref={rootRef}>
-        <Outlet />
+        {!exited && <Suspense fallback={<p className="page" role="status">Loading workspace…</p>}><Outlet /></Suspense>}
       </div>
     </PreferencesContext.Provider>
   );
@@ -559,10 +202,35 @@ function AppShell() {
   const { theme, setTheme, language, setLanguage } = usePreferences();
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const online = useOnline();
+  const localPaths = ["/app/vault", "/app/module/identity-shield", "/app/module/doxxing-defense"];
+  const closeMenu = useRef<HTMLButtonElement>(null);
+  const openMenu = useRef<HTMLButtonElement>(null);
+  const restoreMenuFocus = useRef(false);
+  function dismissMenu() {
+    restoreMenuFocus.current = true;
+    setOpen(false);
+  }
   useEffect(() => setOpen(false), [location.pathname]);
+  useLayoutEffect(() => {
+    if (!open && restoreMenuFocus.current) {
+      restoreMenuFocus.current = false;
+      openMenu.current?.focus();
+    }
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    closeMenu.current?.focus();
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismissMenu();
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [open]);
   return <div className="app-shell">
-    <aside className={`sidebar ${open ? "is-open" : ""}`}>
-      <div className="sidebar-top"><Logo/><button className="mobile-close" onClick={() => setOpen(false)} aria-label="Close navigation"><Icon name="close"/></button></div>
+    <a className="skip-link" href="#main-content">Skip to main content</a>
+    <aside id="workspace-navigation" className={`sidebar ${open ? "is-open" : ""}`}>
+      <div className="sidebar-top"><Logo/><button ref={closeMenu} className="mobile-close" onClick={dismissMenu} aria-label="Close navigation"><Icon name="close"/></button></div>
       <Link className="sidebar-home" to="/"><Icon name="home" size={17}/><span>Home</span><Icon name="arrow" size={14}/></Link>
       <p className="nav-label">Protection suite <span>19</span></p>
       <nav className="module-nav" aria-label="MEDUSA modules">
@@ -571,12 +239,17 @@ function AppShell() {
         </NavLink>)}
       </nav>
       <NavLink className="sidebar-home" to="/app/privacy">Privacy controls</NavLink>
+      <NavLink className="sidebar-home" to="/offline">Offline tools and installation</NavLink>
+      <label className="sidebar-language">Language<select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+        <option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option>
+      </select></label>
       <div className="privacy-card"><span className="privacy-icon"><Icon name="lock" size={17}/></span><div><strong>Privacy controls</strong><small>Designed for private use</small></div></div>
     </aside>
-    {open && <button className="sidebar-scrim" onClick={() => setOpen(false)} aria-label="Close menu"/>}
-    <main className="app-main">
+    {open && <button className="sidebar-scrim" tabIndex={-1} onClick={dismissMenu} aria-label="Close menu"/>}
+    <main className="app-main" id="main-content" tabIndex={-1} inert={open}>
       <header className="topbar">
-        <button className="mobile-menu icon-button" onClick={() => setOpen(true)} aria-label="Open navigation"><Icon name="menu"/></button>
+        <button ref={openMenu} className="mobile-menu icon-button" onClick={() => setOpen(true)} aria-label="Open navigation"
+          aria-expanded={open} aria-controls="workspace-navigation"><Icon name="menu"/></button>
         <div className="mobile-brand"><Logo compact/></div>
         <QuickExit />
         <div className="topbar-tools">
@@ -588,9 +261,22 @@ function AppShell() {
         </div>
       </header>
       {signOutError && <p className="phase-error page" role="alert">{signOutError}</p>}
-      <Outlet/>
+      {language !== "en" && <p className="page offline-notice">Privacy and safety translations need native-speaker review.</p>}
+      {!online && <p className="page offline-notice" role="status">You are offline. Server features are unavailable. <Link to="/offline">Open offline tools</Link></p>}
+      {online || localPaths.includes(location.pathname) ? <Outlet/> :
+        <section className="page"><h1>Connection required</h1>
+          <p>This screen requires the MEDUSA server.</p><Link to="/app/vault">Open local Evidence Vault</Link></section>}
     </main>
   </div>;
+}
+
+function OfflineRoute() {
+  const { language, setLanguage, theme, setTheme } = usePreferences();
+  return <><div className="page vault-row offline-toolbar">
+    <label>Language<select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+      <option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option>
+    </select></label><ThemeButton theme={theme} setTheme={setTheme} />
+  </div><OfflineWorkspace language={language} /></>;
 }
 
 function ShieldVisual() {
@@ -604,7 +290,9 @@ function ShieldVisual() {
 }
 
 function Landing() {
+  const online = useOnline();
   const { theme, setTheme, language, setLanguage } = usePreferences();
+  if (!online) return <Navigate to="/offline" replace />;
   return <div className="landing">
     <nav className="landing-nav"><Logo/><div className="landing-links"><a href="#">Home</a><Link to="/app">Dashboard</Link><a href="#platform">Platform</a><a href="#safety">Safety</a><a href="#mission">Our mission</a></div><div className="landing-actions"><label className="language landing-language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label><ThemeButton theme={theme} setTheme={setTheme}/><Link className="button small" to="/app">Dashboard <Icon name="arrow" size={16}/></Link></div></nav>
     <section className="hero">
@@ -691,6 +379,7 @@ export const router = createBrowserRouter([
     Component: RootLayout,
     children: [
       { path: "/", Component: Landing },
+      { path: "/offline", Component: OfflineRoute },
       { path: "/login", element: <AuthPage key="login" mode="login" /> },
       { path: "/register", element: <AuthPage key="register" mode="register" /> },
       { path: "/app", element: <Protected><PrivacyProvider><AppShell /></PrivacyProvider></Protected>, children: [

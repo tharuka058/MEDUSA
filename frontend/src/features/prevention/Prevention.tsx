@@ -10,7 +10,7 @@ import { categories, inspectImage, inspectText, type Finding, type Kind } from "
 const json = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 const failure = (error: unknown) => error instanceof Error ? error.message : "Unable to complete the request.";
 
-export function Firewall() {
+export function Firewall({ localOnly = false }: { localOnly?: boolean }) {
   const [text, setText] = useState("");
   const [findings, setFindings] = useState<Finding[] | null>(null);
   const [dismissed, setDismissed] = useState<number[]>([]);
@@ -77,10 +77,10 @@ export function Firewall() {
       <label>Text or profile description<textarea rows={6} maxLength={16000} value={text}
         onChange={(event) => { setText(event.target.value); setFindings(null); setApproval(false); setStatus(""); }} /></label>
       <button className="button" disabled={!text.trim() || busy} onClick={() => { setFindings(inspectText(text)); setDismissed([]); setApproval(false); }}>Inspect text locally</button>
-      {findings && <><p className="inspection-preview">{highlighted}{text.slice(end)}</p>
+      {findings && <><p className="inspection-preview" data-user-content>{highlighted}{text.slice(end)}</p>
         {!findings.length && <p>No supported patterns found. Check the content manually before sharing.</p>}
         <ul className="phase-list">{findings.map((match) => <li key={match.start}>
-          <span>{categories[match.kind]} · {text.slice(match.start, match.end)}</span>
+          <span>{categories[match.kind]} · <span data-user-content>{text.slice(match.start, match.end)}</span></span>
           <button className="soft-button" onClick={() => {
             setDismissed(dismissed.includes(match.start) ? dismissed.filter((index) => index !== match.start) : [...dismissed, match.start]);
             setApproval(false);
@@ -97,7 +97,7 @@ export function Firewall() {
     </section>
     <section className="panel phase-panel"><h2>Before sharing</h2>
       <p>Remove unnecessary details from public profiles. Check backgrounds, location tags and your intended audience. Use a separate redacted copy when sharing a file.</p>
-      {(findings || metadata) && <><label><input type="checkbox" checked={approval} onChange={(event) => setApproval(event.target.checked)} />
+      {!localOnly && (findings || metadata) && <><label><input type="checkbox" checked={approval} onChange={(event) => setApproval(event.target.checked)} />
         Save category counts only to my account</label>
         <button className="soft-button" disabled={!approval || busy} onClick={() => void save()}>Save assessment summary</button></>}
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}

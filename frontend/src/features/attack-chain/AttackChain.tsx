@@ -35,7 +35,8 @@ export function AttackChainWorkspace() {
   const [through, setThrough] = useState("");
   const [state, setState] = useState("");
   const [showEntities, setShowEntities] = useState(true);
-  const [display, setDisplay] = useState<"graph" | "timeline">("graph");
+  const [display, setDisplay] = useState<"graph" | "timeline">(() =>
+    window.matchMedia("(max-width: 640px)").matches ? "timeline" : "graph");
   const operations = useRef<AbortController | null>(null);
 
   useEffect(() => {

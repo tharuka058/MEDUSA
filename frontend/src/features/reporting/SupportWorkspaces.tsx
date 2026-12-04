@@ -97,6 +97,7 @@ export function RecoveryWorkspace() {
     <div className="recovery-hero"><div className="recovery-hero-copy"><h2>Your next step</h2>
       <p>You can save a private checklist for each case and return to it when you are ready.</p>
       <Link to="/app/module/legal-resources">Browse support resources</Link><Link to="/app/module/trusted-circle">Open Trusted Circle</Link>
+      <Link to="/app/vault">Open recovery draft in Evidence Vault</Link>
     </div><div className="recovery-artwork"><img src={recoveryArtwork} alt="" /></div></div>
     <section className="panel phase-panel"><h2>Personal recovery plan</h2>
       {!cases && !error && <p role="status">Loading cases…</p>}

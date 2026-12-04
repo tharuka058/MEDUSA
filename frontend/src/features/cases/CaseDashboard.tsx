@@ -109,7 +109,7 @@ export function CaseDashboard() {
         {notice && <p className="phase-error" role="alert">{notice}</p>}
         {!loading && cases.length === 0 && !notice && <p>Start by creating a case.</p>}
         <ul className="phase-list">{cases.map((item) => <li key={item.id}>
-          <button className="soft-button" aria-pressed={selected?.id === item.id} onClick={() => setSelected(item)}>{item.title}</button>
+          <button className="soft-button" aria-pressed={selected?.id === item.id} onClick={() => setSelected(item)}><span data-user-content>{item.title}</span></button>
         </li>)}</ul>
         {caseCursor && <button className="soft-button" disabled={busy} onClick={() => void loadMoreCases()}>Load more cases</button>}
       </section>
@@ -178,7 +178,7 @@ function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void 
 
   return <section className="panel phase-panel">
     <span className="page-eyebrow">{item.case_code}</span>
-    <h2>{item.title}</h2>
+    <h2 data-user-content>{item.title}</h2>
     <form className="phase-form" onSubmit={addIncident}>
       <label>Incident title<input name="title" required maxLength={180} /></label>
       <label>Incident type<select name="type">
@@ -196,7 +196,7 @@ function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void 
     {notice && <p role="alert" className="phase-error">{notice}</p>}
     {loading ? <p role="status">Loading incidents…</p> : !incidents.length && !notice && <p>No incidents recorded.</p>}
     <ul className="phase-list">{incidents.map((incident) => <li key={incident.id}>
-      <strong>{incident.title}</strong><small>{incident.incident_type.replace(/_/g, " ")}{incident.platform && ` · ${incident.platform}`}</small>
+      <strong data-user-content>{incident.title}</strong><small>{incident.incident_type.replace(/_/g, " ")}{incident.platform && ` · ${incident.platform}`}</small>
     </li>)}</ul>
     {cursor && <button className="soft-button" disabled={busy} onClick={() => void loadMore()}>Load more incidents</button>}
   </section>;
