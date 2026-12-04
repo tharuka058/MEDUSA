@@ -8,7 +8,7 @@ Phase 3 implements text harassment analysis only. The compiled LangGraph has exp
 
 The optional OpenAI adapter is disabled by default and calls only the official Chat Completions endpoint. It submits the approved minimized excerpt and language hint with no tools and requests category and verbatim-quote pairs. The output validator discards the entire optional result if a category or quote fails validation. MEDUSA supplies fixed explanations and safety actions. The graph is bounded to 14 seconds and the optional stage to 10 seconds, with no automatic retry. [OpenAI Chat API reference](https://developers.openai.com/api/reference/resources/chat)
 
-The transformer adapter requires an explicitly supplied fine-tuned classifier. See the [fictional baseline evaluation](../ai-engine/evaluation/README.md) for measured per-language metrics and reported errors. OCR, attack-chain linking and dossier drafting below describe future designs.
+The transformer adapter requires an explicitly supplied fine-tuned classifier. See the [fictional baseline evaluation](../ai-engine/evaluation/README.md) for measured per-language metrics and reported errors. Phase 4 implements deterministic attack-chain linking. OCR and dossier drafting below describe future designs.
 
 ---
 
@@ -58,15 +58,12 @@ flowchart TD
 - **Evaluation Gate (Pre-Release):** Validated against >= 120 balanced synthetic/consented adult test cases (`en`, `si`, `ta`, `mixed`) targeting `precision >= 0.85` and `recall >= 0.80` per language with mixed-language errors reported separately.
 
 ### 3.2 Workflow 2: Digital Abuse Attack-Chain Engine (`attack_chain_suggest` — MVP Must)
-- **Purpose:** Connects separate user-submitted `incidents` and `digital_entities` into candidate timeline links rendered in **React Flow**.
-- **Hybrid Design:**
-  - **Deterministic Rule Engine (Runs Locally / Always Available):** Matches normalized `identifier_hash` across incidents (e.g., same handle/URL in two incidents), chronological sequence (`occurred_at`), and escalation patterns (`impersonation -> unwanted_contact -> coercion`).
-  - **Optional LLM Explanation Enhancer (Consent-Gated):** Summarizes *why* the rule engine or cross-platform metadata suggests a relationship in plain Sinhala/Tamil/English, listing conflicting or missing timestamps.
-- **Strict Graph Edge Contract:** Every proposed edge carries:
-  - `provenance_source`: `"rule_engine"` or `"ai_suggested"`
-  - `confirmation_state`: `"suggested"` (requires user `confirmed` or `rejected`)
-  - `explanation`: Plain-language rationale + uncertainty note
-  - `supporting_entity_id` / event IDs
+
+Phase 4 implements a separate deterministic LangGraph for attack-chain analysis. It loads owner-scoped case records, validates scope and input size, evaluates bounded incident pairs, checks supporting references, and returns suggestions and recorded concerns. It processes incident categories, timestamps, channels, metadata links, reported identifier digests, and accepted or corrected analysis labels. Confirmed relationships suppress duplicate suggestions. Timing and category are weak context. Rule explanations never infer a common sender or predict harm. The prior graph stays available if the workflow times out. External inference is not used by the attack-chain workflow.
+
+Generated edges start as `rule_engine` suggestions. Each stores reference IDs, an explanation, versions, and a review state. User review is explicit, and reruns leave existing pairs alone. Legacy AI suggestions and manual edges retain their source labels in the graph.
+
+See the [fictional scenario and pair evaluation](phase-4-demo.md).
 
 ### 3.3 Workflow 3: Evidence OCR & SafeShare Assist (`evidence_ocr_triage` — Phase 2 Should)
 - **Local OpenCV + OCR Worker:** Runs inside Boundary B/C container on temporary consented screenshot derivatives (never persisted to disk):

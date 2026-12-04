@@ -68,6 +68,8 @@ Open **AI Detection** to analyze a manually entered excerpt or use **Use text in
 
 Install the AI package for host-side development with `python -m pip install -e ./ai-engine`. Docker includes the AI engine. The optional OpenAI adapter requires `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and a server-side `OPENAI_API_KEY`. It still requires an exact excerpt preview and case-specific consent before each request.
 
+Open **Attack Chain** or **Threat Map** to connect existing incident records, review suggestions and inspect recorded concerns. The graph uses a local LangGraph workflow and React Flow, with a keyboard-accessible timeline. **Safety alerts** opens neutral in-app suggestions. Try the [fictional walkthrough and evaluation](docs/phase-4-demo.md).
+
 Forgotten vault passphrases or cleared browser storage can make evidence unrecoverable. SafeShare lets you review and export manually redacted PNG copies. Quick Exit locks the vault and leaves the app. Browser history, downloads, device activity, and network records may remain.
 
 Copy `.env.example` to `.env` if needed and set separate PostgreSQL passwords. Keep `.env`, keys, and evidence out of Git.

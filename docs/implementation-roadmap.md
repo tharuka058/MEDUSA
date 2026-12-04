@@ -15,14 +15,14 @@ Inspection of `frontend/` confirms the existing UI runs on **Vite 8 + React 19 +
 
 ## 2. Phase Breakdown & Dependencies
 
-Phase 0 covers database integrity and the development runtime. Phase 1 adds authenticated case and incident workflows. Phase 2 adds encrypted local capture, manual SafeShare, consent-gated metadata sync, and Quick Exit. Phase 3 adds text harassment analysis and review. Attack chain and recovery remain demonstrations. The installable offline shell and offline account restoration remain pending.
+Phase 0 covers database integrity and the development runtime. Phase 1 adds authenticated case and incident workflows. Phase 2 adds encrypted local capture, manual SafeShare, consent-gated metadata sync, and Quick Exit. Phase 3 adds text harassment analysis and review. Phase 4 adds the deterministic attack chain, interactive graph, observed concerns and in-app safety alerts. Recovery and the full dossier workflow remain pending.
 
 ```mermaid
 flowchart LR
     P0["Phase 0: Infra & DB Foundation (PostgreSQL + Alembic + RLS)"] --> P1["Phase 1: Auth, Consent & Core Case APIs (FastAPI + Argon2id + JWT)"]
     P1 --> P2["Phase 2: Client Crypto Vault, SafeShare & Offline PWA (Web Crypto + IndexedDB)"]
     P2 --> P3["Phase 3: Harassment Detection & LangGraph"]
-    P3 --> Chain["Next: Attack-Chain Engine & React Flow"]
+    P3 --> Chain["Phase 4: Attack-Chain Engine, Graph & Safety Alerts"]
     P2 --> P4["Phase 4: Dossier Export, Academy & Security QA Gates"]
     Chain --> P4
     P4 --> P5["Phase 5: Should & Experimental Modules (Post-MVP)"]
@@ -54,7 +54,7 @@ flowchart LR
 
 ### Stage 4 — LangGraph AI Engine & React Flow Attack Chain (`ai-engine/` & `frontend/`)
 
-Phase 3 implements harassment detection, the LangGraph workflow, optional consent-gated OpenAI, and reviewable case findings. The frontend includes manual entry and selection from unlocked text evidence. The attack-chain engine and React Flow integration remain the next phase. The fictional smoke-test dataset is separate from the planned independent multilingual evaluation gate.
+Phase 3 implements harassment detection, optional consent-gated OpenAI, and reviewable case findings. Phase 4 implements the attack chain and React Flow integration. Both workflows have fictional evaluation fixtures with documented limitations. The synthetic results remain separate from independent validation.
 - Implement bounded LangGraph workflows in `ai-engine/`:
   1. `harassment_detection` (`en`/`si`/`ta`/`mixed` with `PrivacyMinimizer`, verbatim span citation checks, and `OutputValidator`).
   2. `attack_chain_suggest` (deterministic rule-based entity/chronology linker + optional LLM explanation node).

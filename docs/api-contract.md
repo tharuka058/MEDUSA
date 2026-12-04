@@ -8,7 +8,7 @@
 
 ---
 
-The implemented API covers health, authentication, user settings, cases, incidents, consent, evidence metadata and incident links, and text harassment analysis. Relationships and dossiers describe planned work.
+The implemented API covers health, authentication, user settings, cases, incidents, consent, evidence metadata and incident links, harassment analysis, and the attack-chain graph. Dossiers remain planned.
 
 ## 1. Cross-Cutting Standards
 
@@ -177,15 +177,29 @@ The JSON create request accepts an optional client-generated `id` for safe retri
 
 Creating metadata and attaching it to an incident require active `metadata_sync` consent and a case with sync enabled. Both sides of an incident link must have the same owner and case. Verification takes `{"sha256_hash":"…"}` and returns `{"matches":true}` or `{"matches":false}`. Deletion removes server metadata and its incident links. The encrypted local original remains until the vault removes it.
 
-### 2.8 Digital Entities & Attack-Chain Relationships
-| Method | Endpoint | Auth | Purpose |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/cases/{case_id}/entities` | Bearer (Owner) | List digital entities (`handle`, `url`, `phone`, etc.) |
-| `POST` | `/api/v1/cases/{case_id}/entities` | Bearer (Owner) | Add user-confirmed digital entity |
-| `GET` | `/api/v1/cases/{case_id}/relationships` | Bearer (Owner) | Fetch nodes + edges for React Flow Attack-Chain Graph |
-| `POST` | `/api/v1/cases/{case_id}/relationships` | Bearer (Owner) | Manually create an edge (`confirmation_state = "confirmed"`) |
-| `PATCH` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Accept (`confirmed`), reject (`rejected`), or edit explanation of an AI-suggested link |
-| `DELETE` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Delete edge without deleting underlying incidents |
+### 2.8 Attack Chain, Graph, and In-App Safety Alerts
+
+All endpoints below are under `/api/v1/cases/{case_id}` and require a bearer token and ownership.
+
+| Method | Suffix | Purpose |
+| --- | --- | --- |
+| GET | `/graph` | Get ordered-source incident records, identifier observations, evidence references, reviewed findings, edges and concerns |
+| POST | `/attack-chain` | Run the deterministic graph workflow and save new suggestions and the latest snapshot |
+| GET | `/attack-chain` | Read the latest run metadata and current concerns |
+| GET, POST | `/entities` | List pseudonymous observations or attach a user-supplied identifier to a case incident |
+| DELETE | `/entities/{entity_id}` | Remove an observation |
+| GET, POST | `/relationships` | List active edges or create an explicit manual relationship |
+| PATCH, DELETE | `/relationships/{id}` | Confirm, reject, edit the description, or remove an edge |
+| GET | `/concerns` | List recorded concerns and supporting references |
+| PATCH | `/concerns/{id}` | Confirm, correct or dismiss a concern |
+| GET | `/safety-alerts` | List neutral in-app alert titles and review states |
+| PATCH | `/safety-alerts/{id}` | Mark reviewed, acknowledge or dismiss |
+
+Add an identifier with `incident_id`, `entity_type`, `identifier`, and optional `platform`. Handle and account ID matching requires a platform. The API stores a case-scoped digest and a neutral observation label. It omits raw values and digests from graph responses.
+
+Create a manual edge with `source_incident_id`, `target_incident_id`, and `explanation`. Use `confirmation_state` and/or `explanation` for editing. The engine deduplicates unordered incident pairs and preserves manual, confirmed, rejected and removed edges when rerun. A deliberate manual action can restore a removed pair. Case analysis is synchronous and bounded. At most 200 incidents are considered; each execution adds at most 400 suggestions. Oversized case queries return 413.
+
+Concern review accepts `status` and an optional `correction` for the corrected state. Alert review accepts `{"status":"acknowledged"}` or the reviewed and dismissed states. Alerts stay in the case workspace. These endpoints do not deliver notifications outside the app.
 
 ### 2.9 Harassment Analysis Runs
 
@@ -203,7 +217,7 @@ All routes require bearer authentication. Case routes also require ownership. A 
 
 POST runs synchronously within a bounded window and returns `run_id`, status, requested provider and version, findings with actual source, review state, and timestamps. Supporting excerpts appear in the immediate response only, after minimization. Stored findings preserve categories, explanations and offsets without storing the message or quoted spans. Use `{"decisions":[{"category":"threats","status":"edited","replacement_category":"coercion"}]}` for a correction. The optional classifier can fail safely back to local rules. No numerical threat scores are returned.
 
-The attack-chain and report-drafting workflows are planned.
+Set `incident_id` to associate a reviewed run with an incident for graph analysis. Report drafting remains planned.
 
 ### 2.10 Reports & Dossier Preparation (`/cases/{case_id}/reports`)
 | Method | Endpoint | Auth | Purpose |

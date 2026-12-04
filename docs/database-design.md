@@ -159,6 +159,8 @@
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL, DEFAULT now()` | Link timestamp |
 
 ### 3.10 `incident_relationships`
+
+Phase 4 adds `dedupe_key`, `supporting_records`, `rule_version`, `workflow_version`, `reviewed_at`, and `removed_at`. New edges have a unique unordered pair per case. Legacy rows remain readable even when they lack a pair key. Removal leaves a tombstone for rerun suppression. Incidents cascade to their relationship edges, digital observations, and explicitly linked harassment runs. `cases.chain_snapshot` stores the latest analysis and concern and alert reviews. Existing RLS policies apply.
 | Column | Type | Constraints | Description |
 | :--- | :--- | :--- | :--- |
 | `id` | `UUID` | `PK, DEFAULT gen_random_uuid()` | Graph edge ID |

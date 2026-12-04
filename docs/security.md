@@ -73,6 +73,8 @@ Phase 0 implements forced RLS, restricted database grants, cross-record ownershi
 
 ## 5. Granular Consent, AI Guardrails & Privacy-Preserving Audit Logs
 
+The attack-chain workflow runs server-locally on minimal owner-scoped fields. It does not receive raw evidence, message excerpts, or identifier values. Case-scoped identifier digests are pseudonymous and are not proof of identity or protection from guessing if the database is compromised. Relationship and concern review stays within the case. Alerts use neutral in-app titles, with no browsing, external monitoring, automated contact, or lock-screen delivery.
+
 Text analysis stores case-scoped run metadata, minimized span offsets, category explanations and reviewer decisions. The full message and quoted excerpts are not persisted. External dispatch accepts only the previewed minimized text under a matching active consent receipt. The server locks that receipt during the bounded request to serialize dispatch and revocation. Cancellation prevents a pending result from being saved but cannot retrieve transmitted text.
 
 The privacy minimizer covers common identifiers, including emails, handles, URLs and long numbers. It cannot reliably identify names or all personal details. Users review the complete outbound text before approval. Provider output is restricted to supported categories and verbatim quotes, without tools, free-form advice, or persisted provider responses.

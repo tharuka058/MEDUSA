@@ -3,7 +3,7 @@
 **Project:** MEDUSA — Intelligent Digital Protection for Women  
 **Team:** Code Hunters, Faculty of Engineering, University of Peradeniya  
 **Hackathon:** NEXT HER 2026 Buildathon  
-**Status:** Encrypted Evidence Vault implementation and target architecture
+**Status:** Phase 4 implementation and target architecture
 
 ---
 
@@ -46,7 +46,7 @@ Inspection of `frontend/src/app/routes.tsx` identified the following UI surfaces
 | `/` | `Landing` | Hero, 4 protection pillars (`Spot`, `Understand`, `Save`, `Recover`), 3 preview cards, language (`en`/`si`/`ta`), light/dark toggle | `UserPreferences` sync (when signed in), public static/cached content |
 | `/app` | `CaseDashboard` | Protected dashboard listing saved cases and incidents, with forms for creating both | `GET/POST /cases` and `GET/POST /cases/{case_id}/incidents` |
 | `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /cases/{case_id}/ai-runs` and run status |
-| `/app/attack-chain` | `AttackChain` | 5 static `attackNodes`, SVG edge curve, stage selector, `Stage N intelligence` side panel, `Export intelligence` button | **React Flow** interactive canvas + `GET/POST/PATCH /cases/{id}/relationships`, `POST /cases/{case_id}/ai-runs` with `attack_chain_suggest` |
+| `/app/attack-chain` and Threat Map | `AttackChainWorkspace` | Authorized case graph, timeline alternative, review and in-app safety suggestions | [React Flow](https://reactflow.dev/api-reference/react-flow) renders `GET /cases/{case_id}/graph`. A server-local LangGraph runs via `POST /cases/{case_id}/attack-chain`. |
 | `/app/vault` | `EvidenceVault` | Encrypted local capture, search, links, verification, export, and manual SafeShare | IndexedDB with AES-256-GCM. Optional evidence metadata sync uses the authenticated case API. |
 | `/app/privacy` | `PrivacyControls` | Discreet mode and Quick Exit destination | Authenticated preferences and synchronous local vault lock |
 | `/app/recovery` | `Recovery` | Mood check-in (`Overwhelmed`, `Uncertain`, `Steady`, `Stronger`), safety plan `60%` progress, support circle (`LK`, `MN`), legal guidance checklist, support CTA | `GET/PATCH /cases/{case_id}` for safety plan progress, `GET/POST/DELETE /trusted-contacts`, `GET /resources` (offline cached) |
