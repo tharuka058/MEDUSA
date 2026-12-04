@@ -102,3 +102,7 @@ All uploaded conversations, OCR text, and user-pasted URLs are treated strictly 
 | Node Timeout | `20 seconds` per LLM step, max `1` retry | Job marked `failed` (`AI_PROVIDER_UNAVAILABLE`), local rules remain usable |
 | Daily Case Quota | Configurable `MAX_AI_RUNS_PER_DAY` (e.g., `25`) | Clear banner: cloud analysis paused; local vault/graph/report editing unaffected |
 | Experimental Models | Image Deepfake Screening (`Phase 3 Could`) | Disabled by default behind feature flag until benchmarked (`>=` target accuracy) |
+
+## Phase 5 deterministic dossier workflow
+
+The report_draft LangGraph loads authorized records, validates selection scope, minimizes personal fields, orders recorded times, assembles a template and validates factual references. The graph ends at a user-review boundary. The API accepts review and export receipts only against the current draft snapshot. The browser controls the actual export and adds the optional user statement and originals locally. Tracking and provider calls are disabled for this workflow. A draft timeout returns a retryable service error. Exact-payload approval remains a prerequisite for any future optional external dossier drafting.

@@ -64,7 +64,7 @@ Phase 3 implements harassment detection, optional consent-gated OpenAI, and revi
 
 ### Stage 5 — Report Dossier Export & MVP Release Gates (`frontend/`, `backend/`, `tests/`)
 - Implement `/api/v1/cases/{id}/reports` and client-side dossier packager (chronology, selected SafeShare/verified items, SHA-256 manifest, limitations notice; user reviews before download—never auto-submits).
-- Wire `/app/module/learning-hub` and `/app/module/legal-resources` to offline-cached trilingual `educational_resources`.
+- Legal Resources uses the dated official-source registry. Offline trilingual guidance and Learning Hub integration remain future work.
 - Execute full **Pytest** (unit, integration, IDOR, RLS, token-reuse, prompt-injection, deletion) and **Playwright** (offline capture, encryption round-trip, quick exit, mobile viewport) test suites.
 - Conduct native-speaker review of all critical Sinhala (`si`) and Tamil (`ta`) flows and test against >= 120 balanced text evaluation cases (`precision >= 0.85`, `recall >= 0.80`).
 
@@ -76,8 +76,8 @@ Only started after **all MVP Release Gates pass**:
 1. **OCR-Assisted SafeShare Redaction (`ai-engine/` + `frontend/`):** OpenCV preprocessing + OCR bounding-box suggestions for handles/phone numbers requiring human confirmation before redaction.
 2. **Identity Misuse & Fake Profile Review (`/app/module/impersonation-watch`):** Side-by-side comparison checklist of user-supplied screenshots and identifiers (no facial-recognition database).
 3. **Escalation Concern Summarizer:** Summarizes observed repeated contact/threats with missing-context warnings (never outputs numerical violence probability).
-4. **Sri Lankan Legal Intelligence (`/app/module/legal-resources`):** Verified retrieval + dated source links with offline directory fallback.
-5. **Trusted Circle & Recovery Assistant (`/app/recovery` & `/app/module/trusted-circle`):** Mutual contact verification, selective revocable sharing, and user-reviewed SMS composer with optional one-time location.
+4. **Sri Lankan Legal Intelligence (`/app/module/legal-resources`):** Phase 5 delivers a curated, dated directory. Offline access remains future work.
+5. **Trusted Circle & Recovery Assistant (`/app/recovery` & `/app/module/trusted-circle`):** Phase 5 delivers manual support messages, locally encrypted contact channels, recovery tracking and optional in-app reminders. Mutual verification remains future work.
 6. **Privacy & Stalking Auditor (`/app/module/doxxing-defense` / `account-monitor`):** Guided permissions and active-session review checklist.
 
 ---
@@ -116,3 +116,11 @@ Every one of the 19 proposed MEDUSA modules and every sidebar route in `frontend
 | 17 | Survivor Recovery Assistant | `Should` | Phase 2 | `/app/recovery` & `/app/module/safety-plan` | Grounding, safety plan, support links; non-diagnostic |
 | 18 | Trusted Circle | `Should` | Phase 2 | `/app/module/trusted-circle` | Mutually verified contacts + user-reviewed SMS composer |
 | 19 | Discreet Protection Mode | `Must` | **MVP** | Global (`AppShell` & `/app/module/settings` & `/app/module/integrations`) | Neutral alerts, quick exit, temporary cache purge with honest disclaimers |
+
+## Phase 5 delivery status
+
+Phase 5 adds the deterministic reporting workflow, a dated legal and platform resource directory, owner-scoped recovery plans and manual Trusted Circle messages. Migration 0007 adds report review state and case recovery fields on the existing RLS tables. Optional external report drafting, independently reviewed Sinhala and Tamil support guidance, mutual contact verification and out-of-app reminders remain outside this delivery. Deepfake screening remains a demonstration.
+
+Official-source checks used Sri Lanka CERT, Sri Lanka Police, the Ministry of Women and Child Affairs, Parliament and the Data Protection Authority, together with official platform help pages. Some direct Meta help pages required sign-in or could not be inspected, so the directory links to Meta's accessible official guidance. Detailed Penal Code classifications for threats and extortion remain unverified in the directory because the official consolidated text could not be inspected. The tool provides reporting options and avoids classifying an individual incident as an offence.
+
+Verification on 2026-12-04 passed 75 backend, database and workflow tests and 8 Playwright tests using installed Microsoft Edge. TypeScript and the Vite production build passed. Docker Compose reported healthy application services, Alembic reached 0007_reporting_recovery, and the schema check detected no drift.

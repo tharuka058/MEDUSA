@@ -314,3 +314,7 @@ CREATE POLICY owner_isolation_policy ON cases
 - **Quick Exit (`frontend` only):** Clears ephemeral UI state and redirects to `quick_exit_url`; does **not** destroy preserved encrypted vault evidence.
 - **Case Deletion (`DELETE /api/v1/cases/{case_id}`):** Requires explicit confirmation token; cascades deletes to `incidents`, `digital_entities`, `evidence_metadata`, `incident_evidence_links`, `incident_relationships`, `ai_analysis_runs`, `reports`; emits a single non-identifying `audit_events` record (`case.deleted`).
 - **Account Deletion (`DELETE /api/v1/users/me`):** Revokes all `auth_sessions`, deletes `users` (cascading all owned records), sets `audit_events.actor_user_id = NULL`, and advises user on local IndexedDB/browser cache wipe.
+
+## Phase 5 reporting additions
+
+Migration 0007 adds cases.recovery_plan (JSONB), reports.draft_options (JSONB), and reports.reviewed_digest (SHA-256). These columns inherit existing owner policies. The dossier API resolves saved references again for each preview, review and export. A missing reference requires editing the selection. The report stores browser manifest hashes without receiving files or personal statements.

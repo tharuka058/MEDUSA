@@ -234,3 +234,21 @@ Set `incident_id` to associate a reviewed run with an incident for graph analysi
 | `GET` | `/api/v1/notifications` | Bearer (Owner) | List neutral job/vault alerts |
 | `PATCH` | `/api/v1/notifications/{id}/read` | Bearer (Owner) | Mark notification read |
 | `GET` | `/api/v1/resources` | Public | Fetch trilingual (`en`/`si`/`ta`) Cyber Safety Academy lessons, Sri Lanka helplines, and verified legal directory |
+
+## Phase 5 reporting and recovery endpoints
+
+All private endpoints use the authenticated owner and existing PostgreSQL RLS. Case endpoints below are relative to /api/v1/cases/{case_id}. Report and contact lists use the standard pagination contract.
+
+| Method and path | Contract |
+| --- | --- |
+| GET, POST /reports | List or create a report selection. POST accepts template, incident_ids, evidence_ids, include_titles, include_findings and include_relationships. |
+| GET, PATCH, DELETE /reports/{report_id} | Read, replace the selection, or delete. Replacing a selection clears the previous review and export digest. |
+| GET /reports/{report_id}/draft | Returns draft and snapshot_digest calculated over the factual draft excluding its generation time. |
+| POST /reports/{report_id}/review | Accepts snapshot_digest and limitations_acknowledged=true. Case records are recalculated before accepting. |
+| POST /reports/{report_id}/export | Also accepts manifest_sha256 for the exact browser-generated JSON manifest. Requires review of the current snapshot. The manifest and exported file are never sent. |
+| GET, PATCH /recovery | Read or replace checklist, next_step and optional timezone-aware reminder_at. |
+| GET, POST /api/v1/trusted-contacts | List or create an owner contact with alias, optional v1 encrypted channel and share_scope.case_summary. |
+| PATCH, DELETE /api/v1/trusted-contacts/{contact_id} | Replace or remove a contact. No external verification or sending is performed. |
+| GET /api/v1/resources | Public curated registry. Optional kind filter is support, reporting, law or platform. Each entry has source, URL, jurisdiction, verification status and date, explanation and limitations. |
+
+Reports accept 1–50 incidents and up to 50 unique synced evidence references from the same case. Missing or foreign selections are rejected. Deleted or changed data in a previously generated snapshot returns 409 during review or export. The export timestamp records the browser's manifest receipt, independently of whether the user saves a PDF in the print dialog. It does not represent external submission. The hash is over the manifest rather than the resulting PDF bytes.

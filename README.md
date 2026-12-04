@@ -102,3 +102,9 @@ Set `MEDUSA_E2E_BROWSER=msedge` to run Playwright against installed Edge instead
 
 **University of Peradeniya**  
 Built for **NEXT HER 2026 Buildathon**
+
+## Phase 5 reporting and recovery
+
+Open **Reporting** from a case to select incidents, synced evidence references, reviewed findings and confirmed relationships. Review the preview and edit the heading and personal statement before exporting structured JSON or using the browser's print dialog to save a PDF. For optional device attachments, open the same workspace from the unlocked vault. Explicitly approve the attachments before each export. JSON can embed selected originals up to 12 MiB total. PDF supports PNG and JPEG previews. Both formats can include synced metadata references.
+
+The **Legal Resources** directory links to dated official Sri Lankan and platform guidance. The **Recovery Centre** saves a checklist, next step and optional in-app reminder per case. **Trusted Circle** saves aliases and optional encrypted channels and prepares text for manual sharing. The contact passphrase is needed to read an encrypted channel. MEDUSA does not send reports, messages or reminders outside the app.
