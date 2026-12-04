@@ -42,6 +42,7 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-development}
       AI_EXTERNAL_ENABLED: ${AI_EXTERNAL_ENABLED:-false}
+      MEDUSA_IMAGE_MODEL_DIR: /models
       AI_OPENAI_MODEL: ${AI_OPENAI_MODEL:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
@@ -59,6 +60,8 @@ services:
       MEDUSA_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./.model-cache:/models:ro
     depends_on:
       migrate:
         condition: service_completed_successfully

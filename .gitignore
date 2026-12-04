@@ -29,6 +29,9 @@ backend/evidence/
 frontend/uploads/
 *.evidence
 *.raw-evidence
+.model-cache/
+*.onnx
+*.onnx.data
 tmp/
 temp/
 
