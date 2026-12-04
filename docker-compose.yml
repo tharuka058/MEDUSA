@@ -19,7 +19,9 @@ services:
       retries: 10
 
   migrate:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     command: ["alembic", "-c", "/app/database/alembic.ini", "upgrade", "head"]
     environment:
       MEDUSA_DB_HOST: postgres
@@ -33,10 +35,15 @@ services:
         condition: service_healthy
 
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
+      AI_EXTERNAL_ENABLED: ${AI_EXTERNAL_ENABLED:-false}
+      AI_OPENAI_MODEL: ${AI_OPENAI_MODEL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}

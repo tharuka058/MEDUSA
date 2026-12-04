@@ -5,7 +5,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     jwt_audience: str = "medusa-web"
     access_token_expire_minutes: int = Field(default=15, ge=1, le=15)
     refresh_token_expire_days: int = Field(default=7, ge=1, le=30)
+    ai_external_enabled: bool = False
+    ai_openai_model: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9._:-]*$")
+    openai_api_key: SecretStr = SecretStr("")
 
     database_url: str = "postgresql+psycopg://medusa_app@127.0.0.1:55432/medusa"
     migrator_database_url: str = "postgresql+psycopg://medusa_migrator@127.0.0.1:55432/medusa"

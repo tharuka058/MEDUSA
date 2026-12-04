@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/Dockerfile
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+!ai-engine/
+!ai-engine/medusa_ai/
+!ai-engine/medusa_ai/**
+**/__pycache__/
+**/*.pyc

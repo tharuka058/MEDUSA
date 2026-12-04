@@ -9,13 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.analysis import router as analysis_router
 from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
 
-SCHEMA_REVISION = "0004_secure_auth"
+SCHEMA_REVISION = "0005_analysis_review"
 settings = get_settings()
 development = settings.app_env == "development"
 app = FastAPI(
@@ -29,6 +30,7 @@ install_error_handlers(app)
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(core_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
+app.include_router(analysis_router, prefix="/api/v1")
 
 
 @app.middleware("http")
