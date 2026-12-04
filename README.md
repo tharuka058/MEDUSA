@@ -144,3 +144,9 @@ Open **Offline tools and installation** from the workspace. Use a production bui
 Offline sign-out closes private access in this browser and prevents silent restoration. It cannot revoke the server session while offline. Signing in online again is required. Quick Exit clears local views and uses a neutral cached page while offline. Device records, browser history, downloads, installed icons and network activity may remain visible.
 
 English, Sinhala and Tamil share a centralized interface catalog. English is shown when a string has no translation. Native-speaker review remains pending, especially for legal, emergency and safety wording.
+
+## Buildathon release
+
+Run `docker compose up -d --build --wait`, then open <http://localhost:5173>. Compose builds and serves the production PWA locally and forwards same-origin API calls to FastAPI. The database volume remains in place. The local release uses Vite Preview as a loopback verification and demonstration server. Public deployment is outside this release.
+
+Use the [fictional demonstration](docs/buildathon-demo.md) and [evaluation notes](ai-engine/evaluation/README.md) to rehearse. The detection rules are experimental, and the separate release challenge exposed substantial gaps for quoted speech, indirect threats and mixed-language messages. Review results in context throughout the demonstration.

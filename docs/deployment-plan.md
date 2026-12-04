@@ -60,3 +60,15 @@ Measured locally on December 5, 2026, with Microsoft Edge 158.0.4370.61 and a 39
 | Disconnected workspace reload | 855 ms |
 
 The workspace returned from the precached shell when the browser context disconnected. Axe reported zero violations in the audited offline workspace in light and dark mode. This automated audit covered that workspace and state only. The browser checks include 320, 360, 390, 768 and 1440 CSS pixels, keyboard access, and two local scripts. These results come from desktop browser emulation. Physical Android testing, manual assistive-technology review and native-speaker localization review remain open. The shared catalog contains 464 distinct English lookup keys with Sinhala and Tamil entries, including existing and legacy interface copy. Unmatched text still uses English.
+
+## Phase 9 local release measurements
+
+The Compose frontend serves the production bundle and its service worker with a same-origin API proxy. Loopback testing used Vite Preview, which supports custom preview headers and API proxy rules. [Vite Preview options](https://vite.dev/config/preview-options)
+
+On December 5, 2026, Microsoft Edge 158.0.4370.61 emulated a 390×844 touch viewport with 4× CPU throttling, 150 ms latency, and a 1.6 Mbps download limit. The initial entry measured 420,658 bytes, or 128,156 bytes gzip in the measurement script. A single cold navigation reached the Offline workspace heading in 8,875 ms. The warm reload took 3,323 ms and the disconnected reload 2,827 ms. The smaller initial bundle reflects lazy loading of recovery, guidance, and Trusted Circle. These timings use the Compose-served build and should be read independently of the earlier host-preview sample.
+
+The offline and sign-in screens had zero Axe violations in the audited light and dark states. Desktop browser emulation and automated checks leave manual assistive-technology assessment and physical mobile testing as follow-up work.
+
+The local Compose build reached healthy status for PostgreSQL, the API and the production frontend. The migration service completed successfully and `alembic check` reported no new upgrade operations. The backend, database and workflow suite passed 83 tests, and TypeScript and the production PWA build passed. The PostgreSQL volume was retained.
+
+All 17 Edge Playwright scenarios passed across the full run and the focused rerun of the corrected same-origin evidence sync check. They cover the fictional case and reporting workflows, vault and SafeShare, metadata retry and Quick Exit, account isolation and cache privacy, Sinhala and Tamil navigation, and approval before a service worker update reloads the page.
