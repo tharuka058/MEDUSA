@@ -8,7 +8,7 @@
 
 ---
 
-The implemented API covers health, authentication, user settings, cases, incidents, consent, and evidence metadata and incident links. Relationships, AI, and dossiers describe planned work.
+The implemented API covers health, authentication, user settings, cases, incidents, consent, evidence metadata and incident links, and text harassment analysis. Relationships and dossiers describe planned work.
 
 ## 1. Cross-Cutting Standards
 
@@ -187,51 +187,23 @@ Creating metadata and attaching it to an incident require active `metadata_sync`
 | `PATCH` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Accept (`confirmed`), reject (`rejected`), or edit explanation of an AI-suggested link |
 | `DELETE` | `/api/v1/cases/{case_id}/relationships/{rel_id}` | Bearer (Owner) | Delete edge without deleting underlying incidents |
 
-### 2.9 AI Analysis Runs (`/cases/{case_id}/ai-runs`)
-| Method | Endpoint | Auth | Purpose |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/cases/{case_id}/ai-runs` | Bearer (Owner) | List recent AI jobs (`queued`, `running`, `completed`, `failed`) |
-| `POST` | `/api/v1/cases/{case_id}/ai-runs` | Bearer (Owner) + Active `ConsentReceipt` | Trigger bounded LangGraph workflow (`harassment_detection`, `attack_chain_suggest`, `report_draft`) |
-| `GET` | `/api/v1/cases/{case_id}/ai-runs/{run_id}` | Bearer (Owner) | Poll or retrieve validated AI findings, evidence spans, and uncertainty caveats |
-| `POST` | `/api/v1/cases/{case_id}/ai-runs/{run_id}/cancel` | Bearer (Owner) | Cancel queued/running AI job |
+### 2.9 Harassment Analysis Runs
 
-**`POST /api/v1/cases/{case_id}/ai-runs` Request & Validated Response:**
-```json
-// Request (bounded excerpt <= 4000 chars, never whole files)
-{
-  "workflow_name": "harassment_detection",
-  "consent_receipt_id": "a12f...",
-  "input_language": "mixed",
-  "approved_excerpt": "Send 25,000 LKR tonight or I will post edited photos to your batch.",
-  "incident_id": "9f12..."
-}
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/analysis/providers` | Discover the optional configured provider |
+| GET | `/api/v1/cases/{case_id}/ai-runs` | List the owner's harassment analysis runs with pagination |
+| POST | `/api/v1/cases/{case_id}/ai-runs/preview` | Return the exact minimized text, provider, model, purpose and digest without sending externally |
+| POST | `/api/v1/cases/{case_id}/ai-runs` | Start bounded analysis for an approved excerpt |
+| GET | `/api/v1/cases/{case_id}/ai-runs/{run_id}` | Retrieve status and stored findings |
+| POST | `/api/v1/cases/{case_id}/ai-runs/{run_id}/cancel` | Cancel a pending or running result |
+| PATCH | `/api/v1/cases/{case_id}/ai-runs/{run_id}/review` | Save one accept, edit or reject decision per suggestion |
 
-// 200 OK (Validated AI output)
-{
-  "run_id": "77b1...",
-  "status": "completed",
-  "model_provider": "gemini",
-  "model_version": "gemini-2.5-flash",
-  "findings": {
-    "observed_categories": ["coercion", "extortion_threat"],
-    "supporting_spans": [
-      {
-        "quote": "Send 25,000 LKR tonight or I will post edited photos to your batch.",
-        "reason": "Explicit financial demand coupled with threat of non-consensual distribution."
-      }
-    ],
-    "uncertainty_level": "medium",
-    "missing_context": [
-      "Sender account authenticity and full conversation history are not verified by text alone."
-    ],
-    "suggested_next_steps": [
-      "Preserve original screenshots in Encrypted Evidence Vault.",
-      "Review Sri Lanka CERT (101) and Police (119 / 109) reporting options."
-    ]
-  },
-  "validator_passed": true
-}
-```
+All routes require bearer authentication. Case routes also require ownership. A run takes `approved_excerpt` (1 to 4,000 characters), `consent_receipt_id`, optional `incident_id`, `input_language` (auto, en, si, ta, singlish, tanglish, mixed, unknown), `workflow_name` (harassment_detection), and `provider` (local_rules by default, optional openai). External requests require the returned `preview_digest` and a matching, active, case-specific consent receipt. The server rechecks consent immediately before dispatch. An already transmitted request cannot be recalled by cancellation or revocation.
+
+POST runs synchronously within a bounded window and returns `run_id`, status, requested provider and version, findings with actual source, review state, and timestamps. Supporting excerpts appear in the immediate response only, after minimization. Stored findings preserve categories, explanations and offsets without storing the message or quoted spans. Use `{"decisions":[{"category":"threats","status":"edited","replacement_category":"coercion"}]}` for a correction. The optional classifier can fail safely back to local rules. No numerical threat scores are returned.
+
+The attack-chain and report-drafting workflows are planned.
 
 ### 2.10 Reports & Dossier Preparation (`/cases/{case_id}/reports`)
 | Method | Endpoint | Auth | Purpose |

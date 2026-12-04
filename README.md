@@ -64,6 +64,10 @@ MEDUSA/
 
 MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
 
+Open **AI Detection** to analyze a manually entered excerpt or use **Use text in analysis** from an unlocked vault text preview. The local LangGraph baseline runs on the MEDUSA server without a paid provider. Review possible findings and save category decisions to the case. Quoted excerpts remain transient. [Fictional evaluation and limitations](ai-engine/evaluation/README.md)
+
+Install the AI package for host-side development with `python -m pip install -e ./ai-engine`. Docker includes the AI engine. The optional OpenAI adapter requires `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and a server-side `OPENAI_API_KEY`. It still requires an exact excerpt preview and case-specific consent before each request.
+
 Forgotten vault passphrases or cleared browser storage can make evidence unrecoverable. SafeShare lets you review and export manually redacted PNG copies. Quick Exit locks the vault and leaves the app. Browser history, downloads, device activity, and network records may remain.
 
 Copy `.env.example` to `.env` if needed and set separate PostgreSQL passwords. Keep `.env`, keys, and evidence out of Git.

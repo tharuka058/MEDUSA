@@ -4,6 +4,12 @@
 **Image & Text Preprocessing:** OpenCV + OCR (Tesseract / PaddleOCR in bounded worker)  
 **Trust Boundary:** Boundary B (Local Preprocessing) -> Boundary C (Consent-Gated External Model Provider)
 
+Phase 3 implements text harassment analysis only. The compiled LangGraph has explicit input, consent, minimization, language, normalization, rules, optional classifier, validation, and review nodes. It uses no checkpointing or tracing. Offset mapping maintains exact substrings of the minimized excerpt. English is the initial baseline. Sinhala, Tamil, Singlish, Tanglish and mixed rules are experimental. Other scripts and ambiguous Latin text may return unknown.
+
+The optional OpenAI adapter is disabled by default and calls only the official Chat Completions endpoint. It submits the approved minimized excerpt and language hint with no tools and requests category and verbatim-quote pairs. The output validator discards the entire optional result if a category or quote fails validation. MEDUSA supplies fixed explanations and safety actions. The graph is bounded to 14 seconds and the optional stage to 10 seconds, with no automatic retry. [OpenAI Chat API reference](https://developers.openai.com/api/reference/resources/chat)
+
+The transformer adapter requires an explicitly supplied fine-tuned classifier. See the [fictional baseline evaluation](../ai-engine/evaluation/README.md) for measured per-language metrics and reported errors. OCR, attack-chain linking and dossier drafting below describe future designs.
+
 ---
 
 ## 1. Bounded Authority Principles

@@ -73,6 +73,10 @@ Phase 0 implements forced RLS, restricted database grants, cross-record ownershi
 
 ## 5. Granular Consent, AI Guardrails & Privacy-Preserving Audit Logs
 
+Text analysis stores case-scoped run metadata, minimized span offsets, category explanations and reviewer decisions. The full message and quoted excerpts are not persisted. External dispatch accepts only the previewed minimized text under a matching active consent receipt. The server locks that receipt during the bounded request to serialize dispatch and revocation. Cancellation prevents a pending result from being saved but cannot retrieve transmitted text.
+
+The privacy minimizer covers common identifiers, including emails, handles, URLs and long numbers. It cannot reliably identify names or all personal details. Users review the complete outbound text before approval. Provider output is restricted to supported categories and verbatim quotes, without tools, free-form advice, or persisted provider responses.
+
 ### 5.1 Granular Consent Receipts
 Every sensitive capability requires an independent, revocable `ConsentReceipt`:
 - `local_storage`
