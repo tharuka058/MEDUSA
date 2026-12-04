@@ -37,6 +37,15 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: ${APP_ENV:-development}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      JWT_PRIVATE_KEY_PEM: ${JWT_PRIVATE_KEY_PEM:-}
+      JWT_PUBLIC_KEY_PEM: ${JWT_PUBLIC_KEY_PEM:-}
+      JWT_ISSUER: ${JWT_ISSUER:-medusa}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-medusa-web}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
       MEDUSA_DB_HOST: postgres
       MEDUSA_DB_NAME: ${POSTGRES_DB:-medusa}
       MEDUSA_DB_USER: medusa_app

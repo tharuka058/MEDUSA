@@ -1,21 +1,50 @@
-"""Minimal FastAPI health application for Phase 0 infrastructure readiness."""
+"""MEDUSA ASGI application."""
 
-from fastapi import FastAPI
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.v1.auth import router as auth_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
+from app.core.errors import ApiError, error_response, install_error_handlers
 
-SCHEMA_REVISION = "0003_phase_zero_integrity"
-development = get_settings().app_env == "development"
+SCHEMA_REVISION = "0004_secure_auth"
+settings = get_settings()
+development = settings.app_env == "development"
 app = FastAPI(
     title="MEDUSA API",
     version="0.1.0",
     docs_url="/api/v1/docs" if development else None,
     redoc_url=None,
     openapi_url="/api/v1/openapi.json" if development else None,
+)
+install_error_handlers(app)
+app.include_router(auth_router, prefix="/api/v1")
+
+
+@app.middleware("http")
+async def private_responses(request: Request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception:
+        logging.getLogger("medusa").error("API request failed")
+        response = error_response(ApiError(500, "INTERNAL_ERROR", "Request could not be completed."))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-MEDUSA-CSRF"],
 )
 
 
@@ -35,8 +64,5 @@ async def health_check() -> dict[str, str] | JSONResponse:
     except SQLAlchemyError:
         ready = False
     if not ready:
-        return JSONResponse(
-            status_code=503,
-            content={"error": {"code": "DATABASE_NOT_READY", "message": "Database unavailable."}},
-        )
+        return error_response(ApiError(503, "DATABASE_NOT_READY", "Database unavailable."))
     return {"status": "ok", "database": "connected"}

@@ -1,0 +1,87 @@
+"""Authentication transactions and response-safe account details."""
+
+from datetime import datetime, timedelta, timezone
+from secrets import token_urlsafe
+from uuid import UUID, uuid4
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.database import set_rls_user_context
+from app.core.errors import ApiError
+from app.core.security import access_seconds, hash_password, issue_access_token, refresh_digest, verify_password
+from app.models import AuthSession, UserPreference, UserProfile
+from app.repositories import auth as repo
+from app.schemas.phase_one import Login, Register
+
+settings = get_settings()
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def profile(db: AsyncSession, user_id: UUID) -> UserProfile:
+    result = await db.get(UserProfile, user_id)
+    if result is None:
+        raise ApiError.missing()
+    return result
+
+
+async def session_payload(db: AsyncSession, user_id: UUID, session_id: UUID) -> dict:
+    user = await profile(db, user_id)
+    return {
+        "user": {"id": user_id, "display_alias": user.display_alias, "avatar_initials": user.avatar_initials},
+        "access_token": issue_access_token(user_id, session_id),
+        "token_type": "bearer",
+        "expires_in": access_seconds(),
+    }
+
+
+async def new_session(db: AsyncSession, user_id: UUID, device_label: str | None):
+    token = token_urlsafe(48)
+    session_id = uuid4()
+    db.add(AuthSession(
+        id=session_id, user_id=user_id, token_family_id=session_id,
+        refresh_token_hash=refresh_digest(token), device_label=device_label,
+        expires_at=now() + timedelta(days=settings.refresh_token_expire_days),
+    ))
+    await db.flush()
+    return await session_payload(db, user_id, session_id), token
+
+
+async def register(db: AsyncSession, data: Register):
+    user_id = uuid4()
+    digest = await hash_password(data.password)
+    async with db.begin():
+        if not await repo.register_account(db, user_id, data.email, digest):
+            raise ApiError(409, "CONFLICT", "Registration could not be completed with those details.")
+        await set_rls_user_context(db, user_id)
+        db.add_all([
+            UserProfile(user_id=user_id, display_alias=data.display_alias),
+            UserPreference(user_id=user_id, language=data.language),
+        ])
+        await db.flush()
+        return await new_session(db, user_id, data.device_label)
+
+
+async def login(db: AsyncSession, data: Login):
+    async with db.begin():
+        account = await repo.login_lookup(db, data.email)
+        if not await verify_password(data.password, account.password_hash if account else None):
+            raise ApiError.unauthorized()
+        await set_rls_user_context(db, account.id)
+        return await new_session(db, account.id, data.device_label)
+
+
+async def refresh(db: AsyncSession, old_token: str):
+    new_token = token_urlsafe(48)
+    async with db.begin():
+        rotated = await repo.rotate(db, refresh_digest(old_token), refresh_digest(new_token))
+        if rotated:
+            await set_rls_user_context(db, rotated.user_id)
+            payload = await session_payload(db, rotated.user_id, rotated.session_id)
+    # Commit reuse revocation before returning the authentication error.
+    if not rotated:
+        raise ApiError.unauthorized()
+    return payload, new_token
