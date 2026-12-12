@@ -14,19 +14,20 @@ Women and marginalized individuals face escalating risks of technology-facilitat
 
 ---
 
-## Planned Features
+## Implemented features
 
 - **Multi-Agent Digital Abuse Analysis**
-  - Automated classification of harassment, cyberstalking, hate speech, blackmail, and impersonation using LangGraph-orchestrated AI agents.
-  - Severity scoring, escalation detection, and contextual risk assessment.
+  - Experimental text classification using local rules in bounded LangGraph workflows, with an optional consent-gated external provider.
+  - Supporting excerpts, uncertainty, observed concerns, and user review before saving findings. No probability of future violence is calculated.
+  - Still-image face screening with manipulation, lower-signal, and inconclusive outcomes; profile and conversation-pattern assessments.
 - **Interactive Threat & Relationship Mapping**
-  - Visual incident timelines, perpetrator/account link graphs, and escalation flow diagrams powered by **React Flow**.
+  - Visual incident timelines and incident/account observation graphs powered by **React Flow**, with editable relationships and confirmation states.
 - **Privacy-First Evidence Vault**
-  - Tamper-aware evidence ingestion, metadata preservation, and structured incident reports ready for legal or platform reporting.
+  - Encrypted local originals, SHA-256 integrity checks, optional metadata sync, manual image redaction, and reviewed JSON/printable report exports.
 - **Safe & Accessible PWA Experience**
   - Installable mobile-first Progressive Web App with quick-exit safety patterns, offline readiness, and low-friction reporting workflows.
 - **Actionable Safety Guidance & Support Pathways**
-  - Tailored mitigation steps, platform takedown guidance, and local/institutional support resource routing.
+  - Privacy checklists, learning lessons, recovery plans, manually prepared support messages, and dated official resource links.
 
 ---
 
@@ -60,7 +61,7 @@ MEDUSA/
 
 ---
 
-## Development setup
+## Run locally on Windows
 
 On Windows, install and start Docker Desktop with Linux containers, then double-click **medusa.cmd** or run this from the repository root:
 
@@ -76,7 +77,35 @@ To also download and checksum-verify the optional Deepfake Scan model (approxima
 .\medusa.cmd start -WithImageModel
 ```
 
-Use `.\medusa.cmd stop` to stop while keeping data, `.\medusa.cmd status` to inspect services, and `.\medusa.cmd logs` for errors. Use `-NoBrowser` when starting without opening a browser. Keep your `.env`: an initialized database needs its original credentials. The launcher refuses to generate replacement credentials if it finds an existing MEDUSA database volume. The commands below remain available for manual setup.
+Run these commands in PowerShell or the VS Code terminal **inside the MEDUSA project folder**, where `medusa.cmd` and `docker-compose.yml` are located. For this checkout:
+
+```powershell
+cd "D:\Personal Projects\MEDUSA"
+.\medusa.cmd start -WithImageModel
+```
+
+| Command | Purpose |
+| --- | --- |
+| `.\medusa.cmd` | Start or rebuild the app and open the browser. |
+| `.\medusa.cmd start -WithImageModel` | Download/verify the optional image model, then start the app. Valid cached model files are reused. |
+| `.\medusa.cmd start -NoBrowser` | Start without opening a browser. |
+| `.\medusa.cmd model` | Download/verify only the model. Start the app afterward, or restart its backend if already running. |
+| `.\medusa.cmd status` | Show service status, including migration completion. |
+| `.\medusa.cmd logs` | Show the latest service logs. |
+| `.\medusa.cmd stop` | Stop services while retaining the database volume. |
+
+Keep your `.env`: an initialized database needs its original credentials. The launcher preserves existing configuration and refuses to generate replacement credentials if it finds an existing MEDUSA database volume. Existing placeholder credentials are not automatically replaced. Local vault files remain in the browser's storage, separately from Docker's database volume. No OpenAI key is needed for the local text rules or image scanner.
+
+After startup, register an account, create a case and incident, and open **Deepfake Scan**. Select the case, choose a PNG/JPEG face crop, approve processing, then click **Analyze**. Review the result and optionally save your decision to the incident.
+
+### Startup troubleshooting
+
+- **Docker unavailable:** open Docker Desktop, select Linux containers, wait for the engine to finish starting, then rerun the launcher.
+- **Missing `.env` with an existing database:** restore the original configuration. Changing passwords in `.env` does not rotate credentials in an initialized PostgreSQL volume.
+- **Model unavailable:** run `.\medusa.cmd start -WithImageModel`. Failed downloads or checksum mismatches stop installation; retry when connected. The backend also verifies checksums before inference.
+- **Service fails or a port is occupied:** run `.\medusa.cmd status` and `.\medusa.cmd logs`. Default local ports are 5173 (app), 8000 (API), and 55432 (database).
+
+## Development and manual setup
 
 MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
 
@@ -131,7 +160,7 @@ Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** 
 
 The still-image workflow checks the original and mirrored views and displays **Possible manipulation detected**, **Lower manipulation signal - authenticity unverified**, or **Inconclusive**. Weak or inconsistent outputs are inconclusive. This experimental consistency check cannot certify a file as real or fake, and its threshold has not been calibrated on an independent face benchmark. Review the source and context before relying on any result.
 
-The optional image model is a CPU experiment. Place both files from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored .model-cache directory, then run Docker Compose. Both files must match the checksums in ai-engine/medusa_ai/image_screening.py. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
+The optional image model is a CPU experiment. Run `.\medusa.cmd start -WithImageModel` to install it automatically, or place both `deepfake_hybrid_final.onnx` and `deepfake_hybrid_final.onnx.data` from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored `.model-cache` directory, then run Docker Compose. Both files must match the checksums in `ai-engine/medusa_ai/image_screening.py`. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Inputs must be still PNG/JPEG face crops, at least 64 pixels per side, no more than 12 megapixels and 5 MiB. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
 
 See docs/ai-engine-design.md for model selection, evaluation commands and limitations. Video, audio, biometric identity matching and production forensic conclusions are outside this experiment.
 
@@ -168,3 +197,21 @@ English, Sinhala and Tamil share a centralized interface catalog. English is sho
 Run `docker compose up -d --build --wait`, then open <http://localhost:5173>. Compose builds and serves the production PWA locally and forwards same-origin API calls to FastAPI. The database volume remains in place. The local release uses Vite Preview as a loopback verification and demonstration server. Public deployment is outside this release.
 
 Use the [fictional demonstration](docs/buildathon-demo.md) and [evaluation notes](ai-engine/evaluation/README.md) to rehearse. The detection rules are experimental, and the separate release challenge exposed substantial gaps for quoted speech, indirect threats and mixed-language messages. Review results in context throughout the demonstration.
+
+## Latest fixes and verification
+
+- **Image screening:** the `screen-v2` workflow checks original and mirrored views. Weak signals or class disagreement return `model_inconclusive`. The result panel explains the outcome and next steps; the category can be reviewed and saved using the existing consent and case-ownership checks. Two views use the same model and do not independently establish authenticity.
+- **Evaluation:** image evaluation reports inconclusive counts and coverage separately from metrics on conclusive results, so abstentions are not counted as reference-class predictions.
+- **Local launcher:** first-run credentials are randomly generated, existing `.env` files are preserved, downloads are checksum-verified before replacing model files, and failed startup does not report the app as ready. Stopping retains the database volume.
+
+The focused image-screening tests (11), Windows launcher tests (5), TypeScript check, and frontend production build passed during these changes. The new workflow has not been verified with live model inference or the full API/browser suites in this session; Docker startup was unavailable. These checks do not establish detection accuracy.
+
+To repeat the focused checks from the repository root, install Python with `numpy` and `pytest`, then run:
+
+```powershell
+python scripts/test_local_launcher.py
+$env:PYTHONPATH = 'ai-engine'
+python -m pytest ai-engine/evaluation/test_image_screening.py --confcutdir=ai-engine/evaluation -q
+```
+
+The launcher tests run on Windows with mocked Docker/downloads. The screening tests use synthetic outputs and do not require model weights. For TypeScript and build checks, run `npm ci`, `npm exec -- tsc --noEmit`, and `npm run build` from `frontend/`. Full integration/browser setup is described in the [deployment plan](docs/deployment-plan.md).
