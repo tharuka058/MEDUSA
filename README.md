@@ -62,6 +62,22 @@ MEDUSA/
 
 ## Development setup
 
+On Windows, install and start Docker Desktop with Linux containers, then double-click **medusa.cmd** or run this from the repository root:
+
+```powershell
+.\medusa.cmd
+```
+
+The launcher creates `.env` with random local credentials on the first run, preserves existing configuration, starts the database and migrations, builds the app, and opens http://localhost:5173. Python and Node are supplied by Docker. First startup requires internet access and can take several minutes.
+
+To also download and checksum-verify the optional Deepfake Scan model (approximately 51 MB):
+
+```powershell
+.\medusa.cmd start -WithImageModel
+```
+
+Use `.\medusa.cmd stop` to stop while keeping data, `.\medusa.cmd status` to inspect services, and `.\medusa.cmd logs` for errors. Use `-NoBrowser` when starting without opening a browser. Keep your `.env`: an initialized database needs its original credentials. The launcher refuses to generate replacement credentials if it finds an existing MEDUSA database volume. The commands below remain available for manual setup.
+
 MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
 
 Open **AI Detection** to analyze a manually entered excerpt or use **Use text in analysis** from an unlocked vault text preview. The local LangGraph baseline runs on the MEDUSA server without a paid provider. Review possible findings and save category decisions to the case. Quoted excerpts remain transient. [Fictional evaluation and limitations](ai-engine/evaluation/README.md)
@@ -112,6 +128,8 @@ The **Legal Resources** directory links to dated official Sri Lankan and platfor
 ## Phase 6 advanced detection experiments
 
 Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** to compare supplied profile observations, and **Conversation patterns** from AI Detection. Each assessment asks for processing approval. You can review and save category decisions to an existing incident. The graph displays these decisions without proposing shared operators or relationships from them.
+
+The still-image workflow checks the original and mirrored views and displays **Possible manipulation detected**, **Lower manipulation signal - authenticity unverified**, or **Inconclusive**. Weak or inconsistent outputs are inconclusive. This experimental consistency check cannot certify a file as real or fake, and its threshold has not been calibrated on an independent face benchmark. Review the source and context before relying on any result.
 
 The optional image model is a CPU experiment. Place both files from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored .model-cache directory, then run Docker Compose. Both files must match the checksums in ai-engine/medusa_ai/image_screening.py. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
 

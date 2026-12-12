@@ -12,7 +12,7 @@ type VaultAccess = { items: VaultItem[]; owner: string; vaultKey: CryptoKey; sig
 type Model = { files_available: boolean; model_version: string; processor: string };
 const headings = { image: "Deepfake Scan", profile: "Impersonation Watch", conversation: "Conversation patterns" };
 const corrections: Record<Mode, string[]> = {
-  image: ["model_manipulation_signal", "model_lower_signal"],
+  image: ["model_manipulation_signal", "model_lower_signal", "model_inconclusive"],
   profile: ["similar_handle", "profile_difference", "copied_image_report", "identity_misuse_report",
     "repeated_contact_report", "payment_or_private_request", "similar_image"],
   conversation: ["pressure_after_refusal", "private_photo_request", "secrecy_request", "isolation_cue",
@@ -20,6 +20,20 @@ const corrections: Record<Mode, string[]> = {
 };
 const words = (value: string) => value.replace(/_/g, " ");
 const post = (value: unknown) => ({ method: "POST", body: JSON.stringify(value) });
+const imageOutcomes: Record<string, { title: string; next: string }> = {
+  model_manipulation_signal: {
+    title: "Possible manipulation detected",
+    next: "Keep the original and check its source. Consider independent expert review before relying on this result.",
+  },
+  model_lower_signal: {
+    title: "Lower manipulation signal — authenticity unverified",
+    next: "Check the original source and surrounding context. A low model signal can still miss a deepfake.",
+  },
+  model_inconclusive: {
+    title: "Inconclusive",
+    next: "If available, try an original, clearer face crop. Preserve the current file and seek independent review if the decision matters.",
+  },
+};
 
 async function validatedPicture(blob: Blob) {
   if (!blob.size || blob.size > 5 * 1024 * 1024) throw new Error("Choose a PNG or JPEG of 5 MiB or smaller.");
@@ -169,6 +183,11 @@ export function AdvancedWorkspace({ mode, vault }: { mode: Mode; vault?: VaultAc
     {mode === "image" ? <><p>Experimental trained-model screening for a single cropped face image. Use a still PNG or JPEG.
       MEDUSA processes the approved image, including any embedded metadata, in memory on its own backend. Image bytes are discarded after processing.
       This model can miss manipulation or flag an ordinary image. Its result cannot establish authenticity and does not assess general AI-generated images, video or audio.</p>
+      <ol aria-label="Image screening steps">
+        <li>Select a case and a clear crop of one face, at least 64 pixels per side, up to 12 megapixels and 5 MiB.</li>
+        <li>Approve the upload and run the scan. The model checks the original and a mirrored view.</li>
+        <li>Read the result and limitations, then choose whether to save your review to an incident.</li>
+      </ol>
       <p role="status">{model ? `${model.model_version} · ${model.files_available ? "Model files configured" : "Model unavailable"}` : "Checking image model…"}</p></> :
       <p>Experimental rules highlight observable patterns. Review context before acting. Findings cannot establish identity, age, motives or criminal conduct.
         {" "}{mode === "profile" ? "Image comparison happens on this device and compares layouts only. A similar image or name cannot identify an operator."
@@ -220,6 +239,13 @@ export function AdvancedWorkspace({ mode, vault }: { mode: Mode; vault?: VaultAc
     {alert && <p role="alert">{alert}</p>}{status && <p role="status">{status}</p>}
     {preview && <section aria-label="Analysis findings">
       <h2>Review findings</h2><p>{preview.model_version}</p>
+      {mode === "image" && preview.findings.map((item) => {
+        const outcome = imageOutcomes[item.category];
+        return outcome && <article key={item.category} aria-label="Image assessment result" role="status">
+          <h3>{outcome.title}</h3><p>{outcome.next}</p>
+          <p>This experimental scan provides a model signal, not a real/fake certificate. Weak or inconsistent signals are inconclusive. Agreement between two views is not independent verification.</p>
+        </article>;
+      })}
       {!preview.findings.length && <p>No supported indicators were found in this input. The analysis may miss relevant patterns.</p>}
       {preview.findings.map((item, index) => <div key={item.category}>
         <p>{item.explanation}{item.messages.length > 0 && ` Messages ${item.messages.join(", ")}.`}</p>

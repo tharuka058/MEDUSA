@@ -1,5 +1,13 @@
 # MEDUSA Infrastructure and Deployment
 
+## Windows launcher
+
+Start Docker Desktop in Linux-container mode, then run `.\medusa.cmd` from the repository root (or double-click it). The launcher generates a new `.env` only when none exists and no MEDUSA database volume is found, using distinct random database passwords and a random JWT secret. Existing configuration is preserved. Docker supplies Python and Node, applies migrations, builds the frontend, waits for service health and opens http://localhost:5173.
+
+Run `.\medusa.cmd start -WithImageModel` to also download the pinned image model and verify both SHA-256 checksums before installing it. Existing valid model files are reused. Downloads go to temporary files; failed verification does not replace installed files. `.\medusa.cmd model` installs the model alone. First startup needs internet access and can take several minutes.
+
+Run `.\medusa.cmd stop`, `.\medusa.cmd status`, or `.\medusa.cmd logs` to manage the local stack. Stopping retains the database volume. `-NoBrowser` suppresses browser opening. Keep the original `.env` with an initialized database; the launcher does not rotate database credentials. Validate the launcher without starting Docker using `python scripts/test_local_launcher.py` on Windows.
+
 ## Local Phase 0 workflow
 
 Copy `.env.example` to `.env` if you do not already have one. Set distinct local values for `POSTGRES_PASSWORD` and `APP_DB_PASSWORD`. Docker Compose starts PostgreSQL 16, runs Alembic in the one-shot `migrate` service, then starts FastAPI under the restricted `medusa_app` role. The backend receives only the runtime database credentials.

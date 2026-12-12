@@ -76,6 +76,8 @@ test("reviews fictional profile and conversation cues and runs approved face-ima
       await page.getByRole("checkbox", { name: /I approve transferring/ }).check();
       await button.click();
       await expect(page.getByRole("heading", { name: "Review findings" })).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByRole("article", { name: "Image assessment result" })).toBeVisible();
+      await expect(page.getByText(/Agreement between two views is not independent verification/)).toBeVisible();
       await expect(page.getByRole("region", { name: "Analysis findings" }).getByText(/hybrid-2a766f25def3/)).toBeVisible();
     } else {
       await expect(page.getByText(/Model unavailable/)).toBeVisible();

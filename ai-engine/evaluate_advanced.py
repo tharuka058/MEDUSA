@@ -77,15 +77,25 @@ def run_images(manifest):
     if manifest:
         with manifest.open(encoding="utf-8", newline="") as stream:
             pairs = []
+            inconclusive = 0
+            total = 0
             for row in csv.DictReader(stream):
                 if row["label"] not in {"manipulated", "reference"}:
                     raise ValueError("Invalid evaluation label.")
                 path = manifest.parent / row["path"]
-                selected = classify(path.read_bytes())[0]["category"] == "model_manipulation_signal"
+                category = classify(path.read_bytes())[0]["category"]
+                total += 1
+                if category == "model_inconclusive":
+                    inconclusive += 1
+                    continue
+                selected = category == "model_manipulation_signal"
                 pairs.append((row["label"] == "manipulated", selected))
-        if not pairs:
+        if not total:
             raise ValueError("Evaluation manifest must contain labeled images.")
-        outcomes["provided_dataset"] = metrics(pairs)
+        outcomes["provided_dataset"] = {
+            "total": total, "inconclusive": inconclusive, "coverage": len(pairs) / total,
+            "conclusive_only_metrics": metrics(pairs),
+        }
     try:
         import resource
         outcomes["process_peak_rss_raw"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
