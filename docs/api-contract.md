@@ -292,3 +292,13 @@ Exposure URLs accept HTTP and HTTPS. Login credentials and common credential que
 - GET /api/v1/cases/{case_id}/recovery-draft returns baseline and plan using the current authenticated case owner.
 - PATCH /api/v1/cases/{case_id}/recovery-draft accepts baseline, checklist and next_step. It applies the change under a case row lock and leaves reminder_at unchanged. An already-applied change returns the current snapshot without reapplying it. An outdated baseline with different content returns 409 RECOVERY_CONFLICT.
 - Every other private API keeps its existing authentication and connectivity requirements. There is no background sync queue or automatic original-evidence upload.
+
+## Platform companion
+
+The authenticated companion endpoints explain platform usage without accessing case, incident or evidence records. They inherit the API's no-store response headers. Chat content is not persisted by MEDUSA.
+
+- `GET /api/v1/companion/status`: returns whether optional external AI is configured, the disclosed provider/model and whether history is stored (`false`). Guide mode is available without an external key.
+- `POST /api/v1/companion/preview`: accepts `message` (1-1,000 characters, nonblank), `history` (up to six `user`/`assistant` turns of up to 2,000 characters), `page` (up to 100 characters) and `language` (`en`, `si`, `ta`). Returns minimized text, a known page path, provider/model and a five-minute signed preview token. No provider call occurs at preview time. Unknown paths and case query parameters are omitted.
+- `POST /api/v1/companion/chat`: accepts the same fields plus `mode` (`guide` or `ai`). Guide mode returns curated instructions and allowlisted navigation. AI mode additionally requires `approved: true` and `preview_token`, bound to the minimized payload, current user/session and configured model. Invalid or changed approval returns 403; disabled provider configuration returns 503. The provider receives the approved payload and static platform instructions, without tool access. Failed inference or invalid output returns a labeled guide fallback.
+
+Each session is limited to 24 preview/chat requests per minute per server process. AI calls have an 18-second overall deadline, at most two concurrent provider calls and bounded response sizes. No automatic action follows an answer. The UI requires approval before each AI send, clears transient chat on close, clear, tab hiding, evidence lock or sign-out, and never caches chat in the service worker. Canceling a browser request cannot retract a provider request already sent. Guide instructions are currently English; requested AI answer language does not constitute reviewed localization.

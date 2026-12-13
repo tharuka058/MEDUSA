@@ -174,6 +174,21 @@ See docs/ai-engine-design.md for model selection, evaluation commands and limita
 
 The prevention tools do not contact platforms or open recorded URLs. The audit does not inspect external accounts or devices. Pattern matching cannot guarantee that content is safe to share.
 
+## Ask MEDUSA companion
+
+Choose **Ask MEDUSA** at the bottom-right of a signed-in workspace. Ask how to check an image, save evidence, connect incidents or prepare a report. The companion provides step-by-step instructions and links to the relevant screens without changing the dashboard layout.
+
+- **Platform guide** works with no AI key. It matches questions to curated instructions and is labeled separately from AI answers. Guide instructions are currently in English.
+- **AI chat** uses the existing server-side `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and `OPENAI_API_KEY` configuration. Set a model available to your API project, then rebuild/start the backend with `.\medusa.cmd`. The companion shows AI chat as unavailable when configuration is missing; it never presents guide answers as generated AI.
+- Before **each** AI question, review the exact question, up to six recent chat messages, interface language and known page path. Common identifiers are masked, but this is not complete anonymization. Choose **Approve and send to OpenAI** to send that preview. Approval is bound to the text, model and signed-in session and expires after five minutes. The existing external-analysis flag also enables the optional text-analysis provider.
+- The companion cannot read cases, incident records or vault contents, run image scans, change settings, submit reports, or contact anyone. It explains the steps and leaves actions to you. Keep sensitive evidence, passwords and personal details out of questions.
+- Chats remain in browser memory and are not saved by MEDUSA. Closing, clearing, hiding the tab, locking evidence or signing out clears the chat and cancels pending browser requests. Clearing cannot retract text already sent to a provider. External processing follows that provider's API data policies. No API responses or chat messages are added to the service-worker cache.
+- Chat needs connectivity to MEDUSA. If the AI call fails or its output fails validation, a clearly labeled platform-guide fallback appears. API access requires sign-in and has bounded request sizes, rate limits, provider timeout and concurrency limits.
+
+Companion checks: `python -m pytest tests/companion --confcutdir=tests/companion -q` with backend/AI dependencies installed and `PYTHONPATH` including `backend` and `ai-engine`; browser checks: `npm run test:e2e -- companion.spec.ts` from `frontend/` against the running frontend. Provider tests use mocked responses and do not send real questions externally.
+
+The companion backend suite passed 10 tests covering authentication, input limits, guide-only processing, preview approval, changed-text/session rejection, configuration revocation, labeled fallback, rate limiting and validated provider navigation. Three browser scenarios cover guide navigation, per-question AI approval, chat clearing, mobile layout and a scoped automated accessibility audit. A generated-account browser walkthrough also exercised guide answers against the running backend; its temporary accounts were removed. TypeScript and the production build pass. Live external-provider quality and native-speaker review remain unverified.
+
 ## Phase 8 PWA and offline use
 
 Open **Offline tools and installation** from the workspace. Use a production build on HTTPS or localhost to install the app shell. On a supported browser, use its Install or Add to Home screen menu. Android and desktop installation depend on browser support. Installation can make a MEDUSA icon visible. Use **Apply update** after saving work when an update is ready.
@@ -200,11 +215,12 @@ Use the [fictional demonstration](docs/buildathon-demo.md) and [evaluation notes
 
 ## Latest fixes and verification
 
+- **JPEG uploads:** fixed a preprocessing crash caused by checking an animation property absent from JPEG images. Still JPEG and PNG inputs are supported; animated PNG files remain rejected.
 - **Image screening:** the `screen-v2` workflow checks original and mirrored views. Weak signals or class disagreement return `model_inconclusive`. The result panel explains the outcome and next steps; the category can be reviewed and saved using the existing consent and case-ownership checks. Two views use the same model and do not independently establish authenticity.
 - **Evaluation:** image evaluation reports inconclusive counts and coverage separately from metrics on conclusive results, so abstentions are not counted as reference-class predictions.
 - **Local launcher:** first-run credentials are randomly generated, existing `.env` files are preserved, downloads are checksum-verified before replacing model files, and failed startup does not report the app as ready. Stopping retains the database volume.
 
-The focused image-screening tests (11), Windows launcher tests (5), TypeScript check, and frontend production build passed during these changes. The new workflow has not been verified with live model inference or the full API/browser suites in this session; Docker startup was unavailable. These checks do not establish detection accuracy.
+The focused image-screening tests (14) pass, including still JPEG/PNG preprocessing and animated-PNG rejection. After the JPEG fix, the rebuilt local backend reached healthy status, and approved JPEG and PNG API requests both returned HTTP 200 using the installed model and generated images; the temporary test account was deleted. Earlier checks passed the Windows launcher tests (5), TypeScript check, and frontend production build. The full API/browser suites were not rerun for this fix. Generated-image checks verify execution, not detection accuracy.
 
 To repeat the focused checks from the repository root, install Python with `numpy` and `pytest`, then run:
 

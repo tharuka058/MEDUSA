@@ -17,6 +17,7 @@ from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
 from app.api.v1.reporting import router as reporting_router
 from app.api.v1.prevention import router as prevention_router
+from app.api.v1.companion import router as companion_router
 from app.core.config import get_settings
 from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
@@ -45,6 +46,7 @@ app.include_router(advanced_router, prefix="/api/v1")
 app.include_router(attack_chain_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
 app.include_router(prevention_router, prefix="/api/v1")
+app.include_router(companion_router, prefix="/api/v1")
 app.add_middleware(RequestLimits)
 
 

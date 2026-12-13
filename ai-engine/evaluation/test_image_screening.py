@@ -1,9 +1,31 @@
 """Screening behavior tests; synthetic logits do not measure model accuracy."""
 
+from io import BytesIO
+
 import numpy as np
+from PIL import Image
 import pytest
 
 from medusa_ai import image_screening as screening
+
+
+@pytest.mark.parametrize("format", ["JPEG", "PNG"])
+def test_supported_still_images_preprocess_without_animation_metadata(format):
+    buffer = BytesIO()
+    with Image.new("RGB", (96, 96), "pink") as image:
+        image.save(buffer, format)
+    tensor = screening.image_tensor(buffer.getvalue())
+    assert tensor.shape == (1, 3, 260, 260)
+    assert tensor.dtype == np.float32
+    assert np.isfinite(tensor).all()
+
+
+def test_animated_png_is_still_rejected():
+    buffer = BytesIO()
+    with Image.new("RGB", (96, 96), "pink") as first, Image.new("RGB", (96, 96), "blue") as second:
+        first.save(buffer, "PNG", save_all=True, append_images=[second], duration=100, loop=0)
+    with pytest.raises(screening.InvalidImage):
+        screening.image_tensor(buffer.getvalue())
 
 
 @pytest.mark.parametrize("outputs, expected", [

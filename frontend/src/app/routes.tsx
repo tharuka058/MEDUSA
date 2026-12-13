@@ -7,6 +7,7 @@ import { useOnline } from "../features/offline/network";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
+import { Companion } from "../features/companion/Companion";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import { ExposureResponse, Firewall, PrivacyAudit } from "../features/prevention/Prevention";
@@ -269,6 +270,7 @@ function AppShell() {
       {online || localPaths.includes(location.pathname) ? <Outlet/> :
         <section className="page"><h1>Connection required</h1>
           <p>This screen requires the MEDUSA server.</p><Link to="/app/vault">Open local Evidence Vault</Link></section>}
+      <Companion language={language} />
     </main>
   </div>;
 }

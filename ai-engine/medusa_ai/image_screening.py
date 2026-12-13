@@ -84,7 +84,7 @@ def image_tensor(raw):
         raise InvalidImage("Unsupported image size")
     try:
         with Image.open(BytesIO(raw), formats=["PNG", "JPEG"]) as image:
-            if not 64 <= min(image.size) or image.width * image.height > 12_000_000 or image.n_frames != 1:
+            if not 64 <= min(image.size) or image.width * image.height > 12_000_000 or getattr(image, "n_frames", 1) != 1:
                 raise InvalidImage("Unsupported dimensions or animated image")
             with ImageOps.exif_transpose(image) as oriented:
                 with oriented.convert("RGB").resize((260, 260), Image.Resampling.BICUBIC) as resized:
