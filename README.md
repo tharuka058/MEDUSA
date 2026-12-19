@@ -61,6 +61,16 @@ MEDUSA/
 
 ---
 
+## Quick start
+
+| I want to… | Do this |
+| --- | --- |
+| Run MEDUSA on my Windows computer | Start Docker Desktop, then run `.\medusa.cmd` in the project folder and open http://localhost:5173. See [Run locally on Windows](#run-locally-on-windows). |
+| Run it on macOS or Linux | `cp .env.example .env`, set the two database passwords, then `docker compose up -d --build --wait`. See [Run locally on macOS or Linux](#run-locally-on-macos-or-linux). |
+| Put it on a server with a domain name and HTTPS | Follow [Deploy to a server (HTTPS)](#deploy-to-a-server-https). |
+
+Everything runs in Docker, so you only need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2.24 or newer) and Git. Python and Node are not needed on your machine.
+
 ## Run locally on Windows
 
 On Windows, install and start Docker Desktop with Linux containers, then double-click **medusa.cmd** or run this from the repository root:
@@ -77,10 +87,10 @@ To also download and checksum-verify the optional Deepfake Scan model (approxima
 .\medusa.cmd start -WithImageModel
 ```
 
-Run these commands in PowerShell or the VS Code terminal **inside the MEDUSA project folder**, where `medusa.cmd` and `docker-compose.yml` are located. For this checkout:
+Run these commands in PowerShell or the VS Code terminal **inside the MEDUSA project folder**, where `medusa.cmd` and `docker-compose.yml` are located. For example:
 
 ```powershell
-cd "D:\Personal Projects\MEDUSA"
+cd "C:\path\to\MEDUSA"
 .\medusa.cmd start -WithImageModel
 ```
 
@@ -104,6 +114,29 @@ After startup, register an account, create a case and incident, and open **Deepf
 - **Missing `.env` with an existing database:** restore the original configuration. Changing passwords in `.env` does not rotate credentials in an initialized PostgreSQL volume.
 - **Model unavailable:** run `.\medusa.cmd start -WithImageModel`. Failed downloads or checksum mismatches stop installation; retry when connected. The backend also verifies checksums before inference.
 - **Service fails or a port is occupied:** run `.\medusa.cmd status` and `.\medusa.cmd logs`. Default local ports are 5173 (app), 8000 (API), and 55432 (database).
+
+## Run locally on macOS or Linux
+
+```bash
+git clone https://github.com/tharuka058/MEDUSA.git
+cd MEDUSA
+cp .env.example .env
+# Edit .env: give POSTGRES_PASSWORD and APP_DB_PASSWORD two different random values.
+docker compose up -d --build --wait
+```
+
+Open http://localhost:5173 and register an account with a made-up email such as `test@example.org`. The first start builds everything and can take several minutes.
+
+| Task | Command |
+| --- | --- |
+| Add fictional demo data | `docker compose run --rm migrate python /app/database/seeds/seed_demo.py` |
+| See service status | `docker compose ps -a` |
+| Read the logs | `docker compose logs -f backend frontend` |
+| Stop (keeps your data) | `docker compose stop` |
+| Start again | `docker compose up -d --wait` |
+| Update after `git pull` | `docker compose up -d --build --wait` |
+
+Locally, password-reset emails are not sent. The reset link is printed in `docker compose logs backend`. Evidence you add to the vault stays in your browser's storage, not in Docker.
 
 ## Development and manual setup
 
@@ -140,6 +173,78 @@ npm run test:e2e
 ```
 
 Set `MEDUSA_E2E_BROWSER=msedge` to run Playwright against installed Edge instead. The backend suite requires the restricted and migrator database URLs described in the deployment plan. Production requires HTTPS, explicit origins, and Ed25519 PEM keys. Production password reset requires an SMTP relay (`MAIL_PROVIDER=smtp`) or `MAIL_PROVIDER=disabled`. The development console and file providers are refused outside development. To run the full emailed-link browser scenario, start the backend with `MAIL_PROVIDER=file` and set `MEDUSA_E2E_MAIL_DIR` to the mounted outbox. Without it, that scenario is skipped.
+
+## Deploy to a server (HTTPS)
+
+Use this to make MEDUSA reachable on the internet at your own domain, for example `https://medusa.example.org`. It adds a Caddy proxy with automatic HTTPS certificates, several API workers with shared Redis rate limits, and a private network for the database. The local setup above is not meant to be exposed to the internet.
+
+**You need:**
+- a Linux server with Docker Engine and Compose v2.24 or newer, and at least 2 GB of RAM
+- a domain name whose DNS `A` (or `AAAA`) record points at the server
+- ports **80 and 443** open to the internet; port 80 is used to obtain the certificate
+- an SMTP account for password-reset emails, or set `MAIL_PROVIDER=disabled`
+
+**1. Get the code.**
+
+```bash
+git clone https://github.com/tharuka058/MEDUSA.git
+cd MEDUSA
+```
+
+**2. Create the settings file.** `.env.production` is ignored by Git.
+
+```bash
+cp deploy/production.env.example .env.production
+nano .env.production
+```
+
+Set at least these values. For each secret, generate a random value with `openssl rand -base64 36`.
+
+| Setting | Value |
+| --- | --- |
+| `MEDUSA_DOMAIN` | Your domain, for example `medusa.example.org` |
+| `MEDUSA_TLS` | Your email address. It is the contact for the free Let's Encrypt certificate. |
+| `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` | Two different random values |
+| `REDIS_PASSWORD`, `RATE_LIMIT_KEY_SECRET` | Two more random values |
+| `MAIL_PROVIDER` and `SMTP_*` | `smtp` with your mail server details, or `disabled` |
+
+**3. Create the sign-in signing keys.** They are mounted as secrets and are ignored by Git.
+
+```bash
+mkdir -p deploy/secrets
+openssl genpkey -algorithm ed25519 -out deploy/secrets/jwt_private_key.pem
+openssl pkey -in deploy/secrets/jwt_private_key.pem -pubout -out deploy/secrets/jwt_public_key.pem
+```
+
+**4. Start it.**
+
+```bash
+docker compose -f docker-compose.yml -f deploy/compose.production.yml \
+  --env-file .env.production --profile production up -d --build --wait
+```
+
+Open `https://<your domain>`. The first certificate can take a minute to arrive.
+
+**Day-to-day operation.** Put the long command in a shell variable first:
+
+```bash
+PROD="docker compose -f docker-compose.yml -f deploy/compose.production.yml --env-file .env.production --profile production"
+```
+
+| Task | Command |
+| --- | --- |
+| Status | `$PROD ps -a` |
+| Logs | `$PROD logs -f backend proxy` |
+| Update after `git pull` | `$PROD up -d --build --wait` |
+| Stop (keeps data) | `$PROD stop` |
+| Back up the database | `$PROD exec -T postgres pg_dump -U medusa_migrator medusa > medusa-$(date +%F).sql` |
+
+**Before real users rely on it:**
+- **Backups.** Keep secure backups of `.env.production`, `deploy/secrets/` and the database. Losing the signing key signs everyone out. Losing the database loses accounts and case records. Evidence stays on users' devices either way.
+- **Trying it without a domain.** Set `MEDUSA_DOMAIN=localhost` and `MEDUSA_TLS=internal`. You get a test certificate that browsers warn about.
+- **Never commit secrets.** Do not commit `.env.production`, the key files or real user data.
+
+The [deployment plan](docs/deployment-plan.md#production-deployment-https) explains what runs, the security settings, rate limits, audit logging and the known limits.
 
 ---
 
