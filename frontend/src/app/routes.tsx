@@ -7,6 +7,7 @@ import { useOnline } from "../features/offline/network";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
+import { Companion } from "../features/companion/Companion";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import heroGuardian from "../assets/medusa-hero-guardian.webp";
 import { ExposureResponse, Firewall, PrivacyAudit } from "../features/prevention/Prevention";
@@ -210,7 +211,9 @@ function AppShell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const online = useOnline();
-  const localPaths = ["/app/vault", "/app/module/identity-shield", "/app/module/doxxing-defense"];
+  // Pages that still work offline: the local vault and inspection, and the two pages backed by the saved public library.
+  const localPaths = ["/app/vault", "/app/module/identity-shield", "/app/module/doxxing-defense",
+    "/app/module/legal-resources", "/app/module/learning-hub"];
   const closeMenu = useRef<HTMLButtonElement>(null);
   const openMenu = useRef<HTMLButtonElement>(null);
   const restoreMenuFocus = useRef(false);
@@ -273,6 +276,7 @@ function AppShell() {
       {online || localPaths.includes(location.pathname) ? <Outlet/> :
         <section className="page"><h1>Connection required</h1>
           <p>This screen requires the MEDUSA server.</p><Link to="/app/vault">Open local Evidence Vault</Link></section>}
+      <Companion language={language} />
     </main>
   </div>;
 }
@@ -352,8 +356,9 @@ function AttackChain() {
 function ModulePage() {
   const { slug = "" } = useParams();
   const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
+  const { language } = usePreferences();
   if (slug === "threat-map" || slug === "intelligence-graph") return <AttackChain />;
-  if (slug === "legal-resources") return <ResourcesWorkspace />;
+  if (slug === "legal-resources") return <ResourcesWorkspace language={language} />;
   if (slug === "trusted-circle") return <TrustedCircle />;
   if (slug === "safety-plan") return <RecoveryWorkspace />;
   if (slug === "settings") return <PrivacyControls />;
@@ -363,7 +368,7 @@ function ModulePage() {
   if (slug === "conversation-patterns") return <div className="page"><AdvancedWorkspace key="conversation" mode="conversation" /></div>;
   if (slug === "identity-shield" || slug === "doxxing-defense") return <Firewall />;
   if (slug === "account-monitor" || slug === "privacy-audit") return <PrivacyAudit />;
-  if (slug === "learning-hub") return <Academy />;
+  if (slug === "learning-hub") return <Academy key={language} initialLanguage={language} />;
   if (slug === "exposure-response") return <ExposureResponse />;
   if (slug === "incident-log") return <IncidentLog />;
   if (slug === "integrations") return <Integrations />;

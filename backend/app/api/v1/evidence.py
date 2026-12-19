@@ -12,6 +12,7 @@ from app.models import EvidenceMetadata, IncidentEvidenceLink
 from app.repositories.core import page
 from app.repositories.evidence import owned_evidence, owned_links
 from app.schemas.evidence import EvidenceCreate, EvidenceDigest
+from app.services import audit
 from app.services import evidence as service
 from app.services.core import fields, get_case, get_incident
 
@@ -60,6 +61,7 @@ async def verify_evidence(case_id: UUID, evidence_id: UUID, data: EvidenceDigest
 @router.delete("/evidence/{evidence_id}", status_code=204)
 async def delete_evidence(case_id: UUID, evidence_id: UUID, db: Db, actor: Current):
     await db.delete(await service.get_evidence(db, actor.user_id, case_id, evidence_id))
+    await audit.record(db, actor.user_id, "evidence.deleted", resource_type="evidence", resource_id=evidence_id)
     await db.commit()
     return Response(status_code=204)
 

@@ -1,1 +1,4 @@
 *.sh text eol=lf
+# Frozen evaluation sets are verified by SHA-256: keep their bytes exactly as committed.
+ai-engine/evaluation/*.json -text
+ai-engine/evaluation/*.sha256 -text

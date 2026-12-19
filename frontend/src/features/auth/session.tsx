@@ -191,7 +191,7 @@ export function Protected({ children }: { children: ReactNode }) {
   return children;
 }
 
-export async function publicResource(path: "/resources" | `/academy/public-lessons?language=${"en" | "si" | "ta"}`, signal?: AbortSignal) {
+export async function publicResource(path: "/resources" | `/${"academy/public-lessons" | "public-library"}?language=${"en" | "si" | "ta"}`, signal?: AbortSignal) {
   const response = await fetch(`${apiBase}${path}`, { credentials: "omit", cache: "no-store", signal, redirect: "error" });
   if (!response.ok || !response.headers.get("content-type")?.startsWith("application/json")) {
     throw new Error("Public resources could not be downloaded.");

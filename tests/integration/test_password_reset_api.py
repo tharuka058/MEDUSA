@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import text
 
 from app.api.v1 import auth
+from app.core import rate_limit
 from test_phase_one_api import BASE, HEADERS, auth_post, bearer, clients, register  # noqa: F401
 
 NEW_PASSWORD = "fictional reset passphrase 2026"
@@ -123,7 +124,7 @@ def test_per_account_and_per_address_limits(clients, outbox, monkeypatch):  # no
     assert len(outbox.sent) == 3  # the fourth request in an hour is accepted but sends nothing
 
     monkeypatch.setattr(auth, "limits", {**auth.limits, "reset_request": 1})
-    monkeypatch.setattr(auth, "attempts", {})
+    monkeypatch.setattr(rate_limit, "limiter", rate_limit.MemoryLimiter())
     assert ask(client, identity()["email"]).status_code == 202
     limited = ask(client, identity()["email"])
     assert limited.status_code == 429 and int(limited.headers["Retry-After"]) > 0

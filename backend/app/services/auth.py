@@ -13,6 +13,7 @@ from app.core.security import access_seconds, hash_password, issue_access_token,
 from app.models import AuthSession, UserPreference, UserProfile
 from app.repositories import auth as repo
 from app.schemas.phase_one import Login, PasswordResetConfirm, PasswordResetRequest, Register
+from app.services import audit
 
 settings = get_settings()
 
@@ -62,16 +63,27 @@ async def register(db: AsyncSession, data: Register):
             UserPreference(user_id=user_id, language=data.language),
         ])
         await db.flush()
-        return await new_session(db, user_id, data.device_label)
+        result = await new_session(db, user_id, data.device_label)
+        await audit.record(db, user_id, "auth.registered", resource_type="user")
+        return result
 
 
 async def login(db: AsyncSession, data: Login):
     async with db.begin():
         account = await repo.login_lookup(db, data.email)
-        if not await verify_password(data.password, account.password_hash if account else None):
-            raise ApiError.unauthorized()
-        await set_rls_user_context(db, account.id)
-        return await new_session(db, account.id, data.device_label)
+        verified = await verify_password(data.password, account.password_hash if account else None)
+        if verified:
+            await set_rls_user_context(db, account.id)
+            result = await new_session(db, account.id, data.device_label)
+            await audit.record(db, account.id, "auth.login", resource_type="auth_session")
+            return result
+        # Failed attempts are kept for abuse review. An unknown address is recorded without an actor,
+        # and neither case stores the address, password or client.
+        if account:
+            await set_rls_user_context(db, account.id)
+        await audit.record(db, account.id if account else None, "auth.login_failed", outcome="denied",
+                     resource_type="auth_session", reason="bad_credentials" if account else "unknown_account")
+    raise ApiError.unauthorized()
 
 
 async def request_password_reset(db: AsyncSession, data: PasswordResetRequest) -> str | None:

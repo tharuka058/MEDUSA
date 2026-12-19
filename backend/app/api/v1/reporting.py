@@ -14,10 +14,11 @@ from app.core.errors import ApiError
 from app.models import AIAnalysisRun, EvidenceMetadata, Incident, IncidentRelationship, Report, TrustedContact
 from app.repositories.core import page, require_owned
 from app.schemas.phase_one import Input
+from app.services import audit
 from app.services.attack_chain import case_lock, confirmed_categories, scoped
 from app.services.auth import now
 from app.services.core import fields, get_case
-from app.services.resource_directory import DIRECTORY
+from app.services.resource_directory import directory
 
 router = APIRouter(tags=["Reporting and recovery"])
 reports = "/cases/{case_id}/reports"
@@ -200,6 +201,7 @@ async def update_report(case_id: UUID, report_id: UUID, data: ReportSelection, d
 @router.delete(reports + "/{report_id}", status_code=204)
 async def remove_report(case_id: UUID, report_id: UUID, db: Db, actor: Current):
     await db.delete(await get_report(db, actor.user_id, case_id, report_id, lock=True))
+    await audit.record(db, actor.user_id, "report.deleted", resource_type="report", resource_id=report_id)
     await db.commit()
     return Response(status_code=204)
 
@@ -237,13 +239,15 @@ async def record_export(case_id: UUID, report_id: UUID, data: Export, db: Db, ac
     report.manifest_sha256 = data.manifest_sha256
     report.exported_at = now()
     report.status = "exported"
+    await audit.record(db, actor.user_id, "report.exported", resource_type="report", resource_id=report_id)
     await db.commit()
     return fields(report, REPORT_FIELDS)
 
 
 @router.get("/resources")
-async def resource_directory(kind: Literal["support", "reporting", "law", "platform"] | None = None):
-    return {"items": [entry for entry in DIRECTORY if kind is None or entry["kind"] == kind]}
+async def resource_directory(kind: Literal["support", "reporting", "law", "platform"] | None = None,
+                             language: Literal["en", "si", "ta"] = "en"):
+    return {"items": [entry for entry in directory(language) if kind is None or entry["kind"] == kind]}
 
 
 @router.get("/cases/{case_id}/recovery")
@@ -297,6 +301,8 @@ async def list_contacts(db: Db, actor: Current, pagination: Page):
 async def add_contact(data: ContactInput, db: Db, actor: Current):
     row = TrustedContact(owner_user_id=actor.user_id, **data.model_dump())
     db.add(row)
+    await db.flush()
+    await audit.record(db, actor.user_id, "trusted_contact.added", resource_type="trusted_contact", resource_id=row.id)
     await db.commit()
     return fields(row, CONTACT_FIELDS)
 
@@ -304,6 +310,9 @@ async def add_contact(data: ContactInput, db: Db, actor: Current):
 @router.patch("/trusted-contacts/{contact_id}")
 async def edit_contact(contact_id: UUID, data: ContactInput, db: Db, actor: Current):
     row = await require_owned(db, contacts(actor.user_id).where(TrustedContact.id == contact_id).with_for_update())
+    # A new contact channel may belong to someone else (for example, a taken-over number): verify again.
+    if data.contact_channel_ciphertext != row.contact_channel_ciphertext:
+        row.verification_status = "pending"
     for key, value in data.model_dump().items():
         setattr(row, key, value)
     row.updated_at = now()
@@ -314,5 +323,6 @@ async def edit_contact(contact_id: UUID, data: ContactInput, db: Db, actor: Curr
 @router.delete("/trusted-contacts/{contact_id}", status_code=204)
 async def remove_contact(contact_id: UUID, db: Db, actor: Current):
     await db.delete(await require_owned(db, contacts(actor.user_id).where(TrustedContact.id == contact_id)))
+    await audit.record(db, actor.user_id, "trusted_contact.removed", resource_type="trusted_contact", resource_id=contact_id)
     await db.commit()
     return Response(status_code=204)

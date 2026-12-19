@@ -14,6 +14,7 @@ from app.api.v1.dependencies import Current, Db
 from app.core.errors import ApiError
 from app.models import Case, ConsentReceipt, EvidenceMetadata
 from app.schemas.phase_one import Input
+from app.services import audit
 from app.services.auth import now
 from app.services.core import get_case
 
@@ -103,6 +104,8 @@ async def switch_external(data: ExternalSwitch, db: Db, actor: Current):
     else:
         # Revoke the opt-in and every case consent for OpenAI, so a pending dispatch check fails too.
         revoked = await revoke(db, owner, "ai_text_analysis", ConsentReceipt.provider_disclosed == "openai")
+    await audit.record(db, owner, "integration.external_ai_enabled" if data.enabled else "integration.external_ai_disabled",
+                 resource_type="integration", provider="openai", count=revoked)
     await db.commit()
     return {"enabled": data.enabled, "consents_revoked": revoked}
 
@@ -120,5 +123,8 @@ async def disable_sync(data: SyncSwitch, db: Db, actor: Current):
                                .values(storage_mode="device_only", updated_at=now()).returning(Case.id))
     cases_updated = len(updated.all())
     revoked = await revoke(db, owner, "metadata_sync", *receipts)
+    await audit.record(db, owner, "integration.metadata_sync_disabled",
+                 resource_type="case" if data.case_id else "integration", resource_id=data.case_id,
+                 all_cases=data.case_id is None, count=cases_updated)
     await db.commit()
     return {"cases_updated": cases_updated, "consents_revoked": revoked}

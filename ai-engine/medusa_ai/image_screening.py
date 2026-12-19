@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Lock
 
 REVISION = "2a766f25def3f394fc6c7a4ebe638ee99b7472ff"
-MODEL_VERSION = f"hybrid-{REVISION[:12]}"
+MODEL_VERSION = f"hybrid-{REVISION[:12]}-screen-v2"
 REPOSITORY = "nihal4/Deep_Fake_Hybrid_Model"
 ARTIFACTS = {
     "deepfake_hybrid_final.onnx": "1c0fb3da21885911398ec6c7b6f9d3053a90ce25a2bcd1a8602fa9ed94076693",
@@ -17,6 +17,31 @@ ARTIFACTS = {
 }
 MAX_BYTES = 5 * 1024 * 1024
 execution = Lock()
+# An experimental abstention rule, not a calibrated authenticity probability.
+MIN_CLASS_MARGIN = 0.20
+
+
+def screening_category(outputs):
+    """Require a clear, consistent signal across original and mirrored views."""
+    import numpy as np
+
+    arrays = [np.asarray(output, dtype=np.float64) for output in outputs]
+    if len(arrays) != 2:
+        raise ModelUnavailable("Two model views are required")
+    for logits in arrays:
+        if logits.shape != (1, 2) or not np.isfinite(logits).all():
+            raise ModelUnavailable("Model output was unavailable")
+    votes = []
+    for logits in arrays:
+        shifted = logits[0] - logits[0].max()
+        scores = np.exp(shifted)
+        scores /= scores.sum()
+        if abs(float(scores[0] - scores[1])) < MIN_CLASS_MARGIN:
+            return "model_inconclusive"
+        votes.append(int(scores.argmax()))
+    if len(votes) != 2 or votes[0] != votes[1]:
+        return "model_inconclusive"
+    return "model_manipulation_signal" if votes[0] == 0 else "model_lower_signal"
 
 
 class ModelUnavailable(RuntimeError):
@@ -59,7 +84,7 @@ def image_tensor(raw):
         raise InvalidImage("Unsupported image size")
     try:
         with Image.open(BytesIO(raw), formats=["PNG", "JPEG"]) as image:
-            if not 64 <= min(image.size) or image.width * image.height > 12_000_000 or image.n_frames != 1:
+            if not 64 <= min(image.size) or image.width * image.height > 12_000_000 or getattr(image, "n_frames", 1) != 1:
                 raise InvalidImage("Unsupported dimensions or animated image")
             with ImageOps.exif_transpose(image) as oriented:
                 with oriented.convert("RGB").resize((260, 260), Image.Resampling.BICUBIC) as resized:
@@ -81,12 +106,13 @@ def classify(raw):
             raise ModelUnavailable("Configured model files are unavailable")
         try:
             session = runtime(model_dir())
-            logits = np.asarray(session.run(None, {session.get_inputs()[0].name: tensor})[0])
-            if logits.shape != (1, 2) or not np.isfinite(logits).all() or logits[0, 0] == logits[0, 1]:
-                raise ModelUnavailable("Model output was unavailable")
+            input_name = session.get_inputs()[0].name
+            outputs = [session.run(None, {input_name: view})[0] for view in (
+                tensor, np.ascontiguousarray(tensor[:, :, :, ::-1]),
+            )]
+            label = screening_category(outputs)
         except Exception as failure:
             raise ModelUnavailable("Image analysis unavailable") from failure
-        label = "model_manipulation_signal" if logits[0, 0] > logits[0, 1] else "model_lower_signal"
         return [{"category": label, "messages": []}]
     finally:
         execution.release()

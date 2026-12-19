@@ -1,0 +1,147 @@
+# Production overlay for docker-compose.yml. Use both files and the production profile:
+#
+#   docker compose -f docker-compose.yml -f deploy/compose.production.yml \
+#     --env-file .env.production --profile production up -d --build --wait
+#
+# What changes compared with local development:
+# - Caddy terminates HTTPS and is the only published service (ports 80 and 443).
+# - The API runs several uvicorn workers with shared Redis rate limits, trusts forwarding headers
+#   only from the proxy's fixed address, and is not published on the host.
+# - PostgreSQL and Redis are on an internal network with no route to the internet.
+# - JWT keys are mounted as secret files, never passed as environment values.
+# - The development frontend server and the mail outbox volume are not used.
+
+name: medusa-production
+
+services:
+  postgres:
+    ports: !reset []
+    networks: [data]
+
+  migrate:
+    networks: [data]
+
+  redis:
+    profiles: [production]
+    image: redis:7-alpine
+    restart: unless-stopped
+    user: "999:999"
+    # Rate-limit counters only: no persistence, bounded memory, and evict keys that have a TTL.
+    command:
+      - sh
+      - -c
+      - exec redis-server --requirepass "$$REDIS_PASSWORD" --save "" --appendonly no
+        --maxmemory 64mb --maxmemory-policy volatile-ttl --protected-mode yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}
+    networks: [data]
+    read_only: true
+    tmpfs: [/data]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    command:
+      - uvicorn
+      - app.main:app
+      - --host=0.0.0.0
+      - --port=8000
+      - --no-access-log
+      - --workers=${WEB_CONCURRENCY:-2}
+      - --proxy-headers
+      - --forwarded-allow-ips=${MEDUSA_PROXY_IP:-172.30.80.10}
+      - --timeout-graceful-shutdown=20
+    ports: !reset []
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+      RATE_LIMIT_BACKEND: redis
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env.production}@redis:6379/0
+      RATE_LIMIT_KEY_SECRET: ${RATE_LIMIT_KEY_SECRET:?Set RATE_LIMIT_KEY_SECRET in .env.production}
+      CORS_ORIGINS: https://${MEDUSA_DOMAIN:?Set MEDUSA_DOMAIN in .env.production}
+      PUBLIC_APP_URL: https://${MEDUSA_DOMAIN}
+      JWT_ALGORITHM: EdDSA
+      JWT_SECRET_KEY: ""
+      JWT_PRIVATE_KEY_PEM: ""
+      JWT_PUBLIC_KEY_PEM: ""
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      MAIL_PROVIDER: ${MAIL_PROVIDER:?Set MAIL_PROVIDER to smtp or disabled}
+      MAIL_OUTBOX_DIR: ""
+    secrets: [jwt_private_key, jwt_public_key]
+    volumes: !override
+      - ./.model-cache:/models:ro
+    networks:
+      data: {}
+      edge: {}
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Not part of production: the PWA is built into the proxy image instead.
+  frontend:
+    profiles: [development]
+
+  proxy:
+    profiles: [production]
+    build:
+      # Paths are relative to the project directory (the repository root), not this file.
+      context: ./frontend
+      dockerfile: ../deploy/proxy.Dockerfile
+      additional_contexts:
+        deploy: ./deploy
+    restart: unless-stopped
+    environment:
+      MEDUSA_DOMAIN: ${MEDUSA_DOMAIN:?Set MEDUSA_DOMAIN in .env.production}
+      MEDUSA_TLS: ${MEDUSA_TLS:?Set MEDUSA_TLS to your ACME contact email, or internal for a test certificate}
+    ports:
+      - "${MEDUSA_HTTP_PORT:-80}:80"
+      - "${MEDUSA_HTTPS_PORT:-443}:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      edge:
+        ipv4_address: ${MEDUSA_PROXY_IP:-172.30.80.10}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      # A loopback-only listener that proxies the API health check (see the Caddyfile).
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8079/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+networks:
+  # Database and Redis: no internet route and no published ports.
+  data:
+    internal: true
+  # Proxy to API only. The fixed proxy address is the only source the API trusts for client IPs.
+  edge:
+    ipam:
+      config:
+        - subnet: ${MEDUSA_EDGE_SUBNET:-172.30.80.0/24}
+
+secrets:
+  jwt_private_key:
+    file: ${JWT_PRIVATE_KEY_PATH:-./deploy/secrets/jwt_private_key.pem}
+  jwt_public_key:
+    file: ${JWT_PUBLIC_KEY_PATH:-./deploy/secrets/jwt_public_key.pem}
+
+volumes:
+  caddy_data:
+  caddy_config:

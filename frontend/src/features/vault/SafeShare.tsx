@@ -1,8 +1,121 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { checkDimensions, download } from "./files";
+import { ocrLanguages, recognizeLines, type OcrLanguage } from "./ocr";
+import { pad, suggestRedactions, type Suggestion, type SuggestionKind } from "./redactionSuggestions";
 
 type Point = { x: number; y: number };
 type Region = { left: number; top: number; right: number; bottom: number };
+
+const kindLabels: Record<SuggestionKind, string> = {
+  phone: "Phone number", email: "Email address", handle: "Social media handle", link: "Profile link", name: "Name",
+};
+
+function defaultOcrLanguages(): OcrLanguage[] {
+  const interfaceLanguage = localStorage.getItem("medusa-language");
+  return interfaceLanguage === "si" ? ["eng", "sin"] : interfaceLanguage === "ta" ? ["eng", "tam"] : ["eng"];
+}
+
+function SuggestionPanel({ image, dimensions, signal, disabled, suggestions, setSuggestions, focus, setFocus, onApply }: {
+  image: () => ImageBitmap | null;
+  dimensions: { width: number; height: number };
+  signal: AbortSignal;
+  disabled: boolean;
+  suggestions: Suggestion[];
+  setSuggestions: (next: Suggestion[]) => void;
+  focus: string;
+  setFocus: (id: string) => void;
+  onApply: (regions: Region[]) => void;
+}) {
+  const [languages, setLanguages] = useState<OcrLanguage[]>(defaultOcrLanguages);
+  const [names, setNames] = useState("");
+  const [state, setState] = useState<"idle" | "running" | "done" | "error">("idle");
+  const [progress, setProgress] = useState(0);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const running = useRef<AbortController | null>(null);
+
+  useEffect(() => () => running.current?.abort(), []);
+
+  async function find() {
+    const bitmap = image();
+    if (!bitmap || !languages.length) return;
+    running.current?.abort();
+    const controller = new AbortController();
+    running.current = controller;
+    const both = AbortSignal.any([signal, controller.signal]);
+    setState("running");
+    setProgress(0);
+    setSelected(new Set());
+    setSuggestions([]);
+    try {
+      const lines = await recognizeLines(bitmap, languages, both, setProgress);
+      const found = suggestRedactions(lines, names.split(",").map((name) => name.trim()).filter(Boolean));
+      if (both.aborted) return;
+      setSuggestions(found.map((item, index) => ({
+        ...item, id: `s${index}`, box: pad(item.box, dimensions.width, dimensions.height),
+      })));
+      setState("done");
+    } catch {
+      if (!both.aborted) setState("error");
+    } finally {
+      if (running.current === controller) running.current = null;
+    }
+  }
+
+  function toggle(id: string, on: boolean) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (on) next.add(id); else next.delete(id);
+      return next;
+    });
+  }
+
+  function apply() {
+    const chosen = suggestions.filter((item) => selected.has(item.id));
+    if (!chosen.length) return;
+    onApply(chosen.map((item) => item.box));
+    setSuggestions(suggestions.filter((item) => !selected.has(item.id)));
+    setSelected(new Set());
+  }
+
+  return <section className="safeshare-suggest" aria-labelledby="safeshare-suggest-title">
+    <h3 id="safeshare-suggest-title">Suggested redactions</h3>
+    <p>MEDUSA can look for phone numbers, email addresses, handles, profile links and names in this image. Text recognition runs in this browser and the image is not uploaded. The first use downloads recognition files from MEDUSA.</p>
+    <fieldset className="safeshare-languages" disabled={state === "running"}>
+      <legend>Text in the image</legend>
+      {ocrLanguages.map((language) => <label key={language.code}><input type="checkbox" checked={languages.includes(language.code)}
+        onChange={(event) => setLanguages((current) => event.target.checked
+          ? [...current, language.code] : current.filter((code) => code !== language.code))} />{language.label}</label>)}
+    </fieldset>
+    <label>Names to look for (optional)<input value={names} onChange={(event) => setNames(event.target.value)} maxLength={300}
+      disabled={state === "running"} autoComplete="off" spellCheck={false} /></label>
+    <p className="safeshare-hint">Separate names with commas. They are used only on this device and are not saved.</p>
+    <button className="soft-button" disabled={disabled || state === "running" || !languages.length || !dimensions.width}
+      onClick={() => void find()}>{state === "running" ? "Reading text…" : "Find suggestions"}</button>
+    {state === "running" && <p role="status"><span>Reading text on this device…</span> <span>{Math.round(progress * 100)}%</span></p>}
+    {state === "error" && <p role="alert">Text recognition could not run. Check your connection for the first use, or redact manually.</p>}
+    {state === "done" && !suggestions.length && <p role="status">No suggestions found. Check the image and redact manually where needed.</p>}
+    {!!suggestions.length && <>
+      <p role="status"><span>Suggestions found:</span> <strong>{suggestions.length}</strong>. <span>Nothing is redacted until you select suggestions and apply them.</span></p>
+      <ul className="safeshare-suggestions">
+        {suggestions.map((item) => <li key={item.id} className={focus === item.id ? "is-focused" : ""}
+          onMouseEnter={() => setFocus(item.id)} onMouseLeave={() => setFocus("")}>
+          <label onFocus={() => setFocus(item.id)} onBlur={() => setFocus("")}>
+            <input type="checkbox" checked={selected.has(item.id)} onChange={(event) => toggle(item.id, event.target.checked)} />
+            <span className="safeshare-kind">{kindLabels[item.kind]}</span>
+            <span className="safeshare-found" data-user-content>{item.text}</span>
+            <span className={`safeshare-strength ${item.strength}`}>{item.strength === "likely" ? "Likely" : "Possible"}</span>
+          </label>
+        </li>)}
+      </ul>
+      <div className="vault-row">
+        <button className="button" disabled={!selected.size || disabled} onClick={apply}>
+<span>Apply selected</span>{!!selected.size && <span> ({selected.size})</span>}</button>
+        <button className="soft-button" onClick={() => { setSuggestions([]); setSelected(new Set()); setState("idle"); }}>Dismiss suggestions</button>
+      </div>
+    </>}
+    <p className="safeshare-hint">Suggestions can miss text or mark the wrong area. Always check the sanitized preview and add manual redactions where needed.</p>
+  </section>;
+}
 
 export async function stripPngMetadata(blob: Blob) {
   const bytes = await blob.arrayBuffer();
@@ -29,6 +142,8 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
   const [draft, setDraft] = useState<Region | null>(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [focus, setFocus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -55,7 +170,8 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
     return () => { signal.removeEventListener("abort", clear); clear(); };
   }, [signal]);
 
-  function draw(canvas: HTMLCanvasElement, masks: Region[]) {
+  // Outlines show pending suggestions on screen only; export redraws the canvas with masks alone.
+  function draw(canvas: HTMLCanvasElement, masks: Region[], outlines: { box: Region; active: boolean }[] = []) {
     if (!bitmap.current || signal.aborted) return;
     canvas.width = dimensions.width;
     canvas.height = dimensions.height;
@@ -70,11 +186,20 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
       const top = Math.floor(mask.top);
       context.fillRect(left, top, Math.ceil(mask.right) - left, Math.ceil(mask.bottom) - top);
     }
+    const line = Math.max(2, Math.round(Math.max(canvas.width, canvas.height) / 300));
+    for (const { box, active } of outlines) {
+      context.lineWidth = active ? line * 2 : line;
+      context.strokeStyle = active ? "#86133F" : "#C2185B";
+      context.setLineDash(active ? [] : [line * 3, line * 2]);
+      context.strokeRect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+    }
+    context.setLineDash([]);
   }
 
   useLayoutEffect(() => {
     if (before.current) draw(before.current, []);
-    if (after.current) draw(after.current, draft ? [...regions, draft] : regions);
+    if (after.current) draw(after.current, draft ? [...regions, draft] : regions,
+      suggestions.map((item) => ({ box: item.box, active: item.id === focus })));
   });
 
   function point(event: PointerEvent<HTMLCanvasElement>) {
@@ -123,6 +248,7 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
   return <section className="panel phase-panel safeshare" aria-label="SafeShare">
     <div className="vault-row"><h2>SafeShare</h2><button className="soft-button" onClick={onClose}>Close SafeShare</button></div>
     <p>Draw over faces or other sensitive regions, or enter pixel coordinates. Review the blacked-out copy before export.</p>
+    {!!suggestions.length && <p className="safeshare-hint">Dashed outlines are suggestions. They are not part of the export until you apply them.</p>}
     <div className="safeshare-previews">
       <figure><figcaption>Original preview</figcaption><canvas ref={before} aria-label="Original image preview" /></figure>
       <figure><figcaption>Sanitized preview</figcaption><canvas ref={after} aria-label="Redaction canvas"
@@ -149,6 +275,9 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
       <label>Height (px)<input name="height" type="number" min={1} max={dimensions.height} required /></label>
       <button className="soft-button" disabled={exporting}>Add redaction</button>
     </form>}
+    {!!dimensions.width && <SuggestionPanel image={() => bitmap.current} dimensions={dimensions} signal={signal}
+      disabled={exporting} suggestions={suggestions} setSuggestions={setSuggestions} focus={focus} setFocus={setFocus}
+      onApply={(boxes) => setRegions((items) => [...items, ...boxes])} />}
     {error && <p role="alert">{error}</p>}
     {!dimensions.width && !error && <p role="status">Opening image…</p>}
     <div className="vault-row">

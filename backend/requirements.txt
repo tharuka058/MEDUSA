@@ -14,3 +14,4 @@ email-validator>=2.2.0,<3.0.0
 langgraph>=1.0,<2
 onnxruntime>=1.23,<2
 Pillow>=13.0.0,<14
+redis>=5.2,<7

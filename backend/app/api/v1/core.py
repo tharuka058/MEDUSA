@@ -14,6 +14,7 @@ from app.core.security import verify_password
 from app.models import Case, ConsentReceipt, Incident, User, UserPreference
 from app.repositories.core import owned_cases, owned_incidents, page
 from app.schemas import phase_one as schema
+from app.services import audit
 from app.services import core as service
 from app.services.auth import profile
 
@@ -62,6 +63,9 @@ async def delete_account(data: schema.DeleteAccount, db: Db, actor: Current):
     user = await db.get(User, actor.user_id)
     if user is None or not await verify_password(data.password, user.password_hash):
         raise ApiError.unauthorized()
+    # Deleting the account sets this row's actor to NULL, leaving an anonymous "an account was deleted".
+    await audit.record(db, actor.user_id, "account.deleted", resource_type="user")
+    await db.flush()
     await db.delete(user)
     await db.commit()
     response = Response(status_code=204)
@@ -101,6 +105,7 @@ async def update_case(case_id: UUID, data: schema.CasePatch, db: Db, actor: Curr
 @router.delete("/cases/{case_id}", status_code=204, tags=["Cases"])
 async def delete_case(case_id: UUID, data: schema.ConfirmCaseDelete, db: Db, actor: Current):
     await db.delete(await service.get_case(db, actor.user_id, case_id))
+    await audit.record(db, actor.user_id, "case.deleted", resource_type="case", resource_id=case_id)
     await db.commit()
     return Response(status_code=204)
 
@@ -158,6 +163,7 @@ async def update_incident(case_id: UUID, incident_id: UUID, data: schema.Inciden
 @router.delete("/cases/{case_id}/incidents/{incident_id}", status_code=204, tags=["Incidents"])
 async def delete_incident(case_id: UUID, incident_id: UUID, db: Db, actor: Current):
     await db.delete(await service.get_incident(db, actor.user_id, case_id, incident_id))
+    await audit.record(db, actor.user_id, "incident.deleted", resource_type="incident", resource_id=incident_id)
     await db.commit()
     return Response(status_code=204)
 
@@ -173,6 +179,9 @@ async def consent_list(db: Db, actor: Current, pagination: Page):
 @router.post("/consent", status_code=201, tags=["Consent"])
 async def create_consent(data: schema.ConsentCreate, db: Db, actor: Current):
     row = await service.create_consent(db, actor.user_id, data)
+    if row.granted:
+        await audit.record(db, actor.user_id, "consent.granted", resource_type="consent_receipt", resource_id=row.id,
+                     scope=row.scope, all_cases=row.case_id is None)
     await db.commit()
     return service.fields(row, service.CONSENT_FIELDS)
 
@@ -180,5 +189,7 @@ async def create_consent(data: schema.ConsentCreate, db: Db, actor: Current):
 @router.post("/consent/{receipt_id}/revoke", tags=["Consent"])
 async def revoke_consent(receipt_id: UUID, db: Db, actor: Current):
     row = await service.revoke_consent(db, actor.user_id, receipt_id)
+    await audit.record(db, actor.user_id, "consent.revoked", resource_type="consent_receipt", resource_id=row.id,
+                 scope=row.scope, all_cases=row.case_id is None)
     await db.commit()
     return service.fields(row, service.CONSENT_FIELDS)

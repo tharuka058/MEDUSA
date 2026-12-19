@@ -28,8 +28,8 @@ test("keeps a private vault in its signed-in tab and stores only an allowlisted 
     expect(manifest.display).toBe("standalone");
     expect(manifest.icons.map((item: { sizes: string }) => item.sizes)).toEqual(["192x192", "512x512"]);
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller)), { timeout: 20_000 }).toBe(true);
-    await page.getByRole("button", { name: "Download public library" }).click();
-    await expect(page.getByText("Public library downloaded.")).toBeVisible();
+    await page.getByRole("button", { name: "Save library for offline use" }).click();
+    await expect(page.getByText("The library was saved in English, Sinhala and Tamil.")).toBeVisible();
     await page.getByRole("link", { name: "Evidence Vault", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Evidence Vault", exact: true })).toBeVisible();
     for (const width of [320, 360, 390, 768, 1440]) {
@@ -86,7 +86,7 @@ test("keeps a private vault in its signed-in tab and stores only an allowlisted 
     });
     expect(audit.sensitive).toBe(false);
     expect(audit.urls.some((url) => url.includes("/api/v1"))).toBe(false);
-    expect(audit.urls.some((url) => url.endsWith("/public-reference/en.json"))).toBe(true);
+    expect(audit.urls.some((url) => url.endsWith("/public-library/en.json"))).toBe(true);
     await context.setOffline(false);
     const sync = page.getByRole("button", { name: "Synchronize recovery draft" });
     const draftPath = `**/cases/${id}/recovery-draft`;

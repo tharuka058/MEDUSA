@@ -95,7 +95,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await expect(page.getByText("Privacy audit saved.")).toBeVisible();
     await page.getByRole("link", { name: "Learning Hub", exact: true }).click();
     await page.getByRole("combobox", { name: "Lesson language" }).selectOption("ta");
-    await expect(page.getByText("Draft translation. Native-speaker review is pending.")).toBeVisible();
+    await expect(page.getByText("Pending native-speaker review", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "இணையத் தொல்லை", exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Lesson language" }).selectOption("en");
     await page.getByRole("button", { name: "Online harassment", exact: true }).click();

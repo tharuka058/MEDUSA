@@ -62,17 +62,23 @@ test("shows each integration's consent state and turns them off after confirmati
 
     const library = page.locator("section", { has: page.getByRole("heading", { name: "Offline public library" }) });
     await expect(library.locator(".integration-state")).toHaveText("Not saved");
-    await page.evaluate(async () => {
-      const cache = await caches.open("medusa-public-reference-v1");
-      await cache.put("/public-reference/si.json", new Response(JSON.stringify({ lessons: [], resources: [], downloaded: "2026-12-01T00:00:00Z" })));
-    });
+    const pack = await (await context.request.get(`${api}/public-library?language=si`)).json();
+    await page.evaluate(async (saved) => {
+      const cache = await caches.open("medusa-public-library-v2");
+      await cache.put("/public-library/si.json", new Response(JSON.stringify({ ...saved, saved_at: "2026-12-01T00:00:00Z" }),
+        { headers: { "Content-Type": "application/json" } }));
+      // A pack in the retired format is removed rather than shown.
+      await (await caches.open("medusa-public-reference-v1")).put("/public-reference/si.json", new Response("{}"));
+    }, pack);
     await page.reload();
     await expect(library.locator(".integration-state")).toHaveText("Saved");
     const sinhala = library.locator("li", { hasText: "Sinhala" });
+    await expect(sinhala.getByText("Content last updated")).toBeVisible();
+    expect(await page.evaluate(() => caches.has("medusa-public-reference-v1"))).toBe(false);
     await sinhala.getByRole("button", { name: "Remove from this device" }).click();
     await sinhala.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(library.locator(".integration-state")).toHaveText("Not saved");
-    expect(await page.evaluate(async () => Boolean(await (await caches.open("medusa-public-reference-v1")).match("/public-reference/si.json")))).toBe(false);
+    expect(await page.evaluate(async () => Boolean(await (await caches.open("medusa-public-library-v2")).match("/public-library/si.json")))).toBe(false);
 
     await page.getByRole("link", { name: "AI Detection" }).click();
     await expect(page.getByText("External analysis is unavailable.", { exact: false })).toBeVisible();

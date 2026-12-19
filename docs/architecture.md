@@ -47,7 +47,9 @@ Inspection of `frontend/src/app/routes.tsx` identified the following UI surfaces
 | `/app` | `CaseDashboard` | Protected dashboard listing saved cases and incidents, with forms for creating both | `GET/POST /cases` and `GET/POST /cases/{case_id}/incidents` |
 | `/app/detection` | `Detection` | Tabs (`Image`, `Video`, `Audio`, `Message`), file dropzone, `Preview analysis flow` spinner, sample `98%` result bars, 3 recent checks | Client-side SafeShare/EXIF/hash (`Web Crypto`), `POST /cases/{case_id}/ai-runs` and run status |
 | `/app/attack-chain` and Threat Map | `AttackChainWorkspace` | Authorized case graph, timeline alternative, review and in-app safety suggestions | [React Flow](https://reactflow.dev/api-reference/react-flow) renders `GET /cases/{case_id}/graph`. A server-local LangGraph runs via `POST /cases/{case_id}/attack-chain`. |
-| `/app/vault` | `EvidenceVault` | Encrypted local capture, search, links, verification, export, and manual SafeShare | IndexedDB with AES-256-GCM. Optional evidence metadata sync uses the authenticated case API. |
+| `/app/vault` | `EvidenceVault` | Encrypted local capture, search, links, verification, export, and SafeShare with manual redaction and on-device OCR suggestions | IndexedDB with AES-256-GCM. Optional evidence metadata sync uses the authenticated case API. |
+| `/app/module/trusted-circle` | `TrustedCircle` | Contact aliases with optional encrypted channels, manual message preparation, mutual verification by invite and comparison codes, and on-device `.ics` check-in reminders | `/trusted-contacts` and `/trusted-contacts/{id}/verification` (Phase 10.5). Short-lived `contact_verifications` rows with RLS and definer functions. Reminders are never sent to the server. |
+| `/offline`, `/app/module/learning-hub`, `/app/module/legal-resources` | `OfflineWorkspace`, `Academy`, `ResourcesWorkspace` | Opt-in public library in EN/SI/TA with last-updated and saved dates, refresh, and a "Pending native-speaker review" badge for SI/TA. Learning Hub and Legal Resources read the saved copy offline. | `GET /public-library?language=` and `GET /resources?language=` (Phase 10.6). Packs stored in Cache Storage `medusa-public-library-v2` and served by the service worker from `/public-library/{lang}.json` only. |
 | `/app/privacy` | `PrivacyControls` | Discreet mode and Quick Exit destination | Authenticated preferences and synchronous local vault lock |
 | `/app/recovery` | `Recovery` | Mood check-in (`Overwhelmed`, `Uncertain`, `Steady`, `Stronger`), safety plan `60%` progress, support circle (`LK`, `MN`), legal guidance checklist, support CTA | `GET/PATCH /cases/{case_id}` for safety plan progress, `GET/POST/DELETE /trusted-contacts`, `GET /resources` (offline cached) |
 | `/app/module/:slug` | `ModulePage` | 14 Protection Suite routes (`identity-shield` through `settings`) sharing generic preview template | Phased binding: MVP wires core modules (`incident-log`, `trusted-circle`, `legal-resources`, `learning-hub`, `settings`); Phase 2/3 wires remaining modules |
@@ -62,7 +64,7 @@ flowchart TB
         UI["Frontend App (React / TypeScript / Tailwind CSS)"]
         RF["React Flow Attack-Chain Graph"]
         Crypto["Web Crypto Module (AES-256-GCM + SHA-256)"]
-        SafeShare["Client SafeShare (EXIF Strip + Manual Redact)"]
+        SafeShare["Client SafeShare (EXIF Strip + Manual Redact + On-device OCR Suggestions)"]
         IDB[("IndexedDB Encrypted Vault & Offline Queue")]
         UI --> RF
         UI --> Crypto

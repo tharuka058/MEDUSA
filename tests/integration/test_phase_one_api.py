@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.api.v1 import auth
-from app.core import database
+from app.core import database, rate_limit
 from app.core.config import get_settings
 from app.main import app
 from app.models import User
@@ -28,7 +28,7 @@ HEADERS = {"Origin": ORIGIN, "X-MEDUSA-CSRF": "1"}
 def clients(app_engine, migrator_engine, monkeypatch):
     engine = create_async_engine(app_engine.url, poolclass=NullPool, hide_parameters=True)
     monkeypatch.setattr(database, "AsyncSessionLocal", async_sessionmaker(engine, expire_on_commit=False))
-    monkeypatch.setattr(auth, "attempts", {})
+    monkeypatch.setattr(rate_limit, "limiter", rate_limit.MemoryLimiter())
     options = {"loop_factory": asyncio.SelectorEventLoop} if sys.platform == "win32" else {}
     created = []
     with TestClient(app, base_url=ORIGIN, backend_options=options) as first, TestClient(
@@ -166,7 +166,7 @@ def test_logout_and_session_revocation(clients):
 def test_login_rate_limit(clients, monkeypatch):
     first, _, identity = clients
     monkeypatch.setattr(auth, "limits", {**auth.limits, "login": 1})
-    monkeypatch.setattr(auth, "monotonic", lambda: 100.0)
+    monkeypatch.setattr(rate_limit, "limiter", rate_limit.MemoryLimiter(clock=lambda: 100.0))
     credentials = {"email": identity()["email"], "password": "incorrect"}
     assert auth_post(first, "login", json=credentials).status_code == 401
     response = auth_post(first, "login", json=credentials)

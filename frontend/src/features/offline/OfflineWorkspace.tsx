@@ -1,42 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { publicResource, useAuth } from "../auth/session";
+import { useAuth } from "../auth/session";
 import { Firewall } from "../prevention/Prevention";
 import { QuickExit } from "../vault/PrivacyControls";
 import { lockEvidenceViews } from "../vault/privacy";
 import { useOnline } from "./network";
-import { packCache, packUrl } from "./library";
+import { OfflineLibrary } from "./LibraryPanel";
 
 type Language = "en" | "si" | "ta";
-type PublicLesson = { slug: string; title: string; objective: string; content: string; scenario: string };
-type Resource = { slug: string; name: string; explanation: string; source: string; url: string; limitations: string; last_verified: string };
-type Pack = { lessons: PublicLesson[]; resources: Resource[]; downloaded: string };
-
-function pick<T>(input: unknown, keys: string[]): T[] {
-  if (!Array.isArray(input) || input.length > 100) throw new Error("Public resource format unavailable.");
-  return input.map((row) => {
-    if (!row || keys.some((key) => typeof row[key] !== "string" || row[key].length > 10_000)) {
-      throw new Error("Public resource format unavailable.");
-    }
-    return Object.fromEntries(keys.map((key) => [key, row[key]])) as T;
-  });
-}
-
-async function downloadPack(language: Language, signal: AbortSignal) {
-  const [academy, directory] = await Promise.all([
-    publicResource(`/academy/public-lessons?language=${language}`, signal), publicResource("/resources", signal),
-  ]);
-  const pack = {
-    lessons: pick<PublicLesson>(academy.items, ["slug", "title", "objective", "content", "scenario"]),
-    resources: pick<Resource>(directory.items, ["slug", "name", "explanation", "source", "url", "limitations", "last_verified"])
-      .filter((item) => item.url.startsWith("https://")),
-    downloaded: new Date().toISOString(),
-  };
-  const cache = await caches.open(packCache);
-  signal.throwIfAborted();
-  await cache.put(packUrl(language), new Response(JSON.stringify(pack), { headers: { "Content-Type": "application/json" } }));
-  return pack;
-}
 
 type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -143,58 +114,16 @@ export function InstallationControls() {
 }
 
 export function OfflineWorkspace({ language }: { language: Language }) {
-  const [pack, setPack] = useState<Pack | null>(null);
   const [checklist, setChecklist] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
   const [firewall, setFirewall] = useState(false);
-  const download = useRef<AbortController | null>(null);
   const online = useOnline();
   const auth = useAuth();
-  useEffect(() => {
-    let active = true;
-    setPack(null); setMessage(""); setBusy(false);
-    if ("caches" in window) {
-      caches.open(packCache).then((cache) => cache.match(packUrl(language)))
-        .then((response) => response?.json())
-        .then((value) => { if (active) setPack(value ?? null); })
-        .catch(() => { if (active) setMessage("The saved library could not be opened."); });
-    }
-    return () => { active = false; download.current?.abort(); };
-  }, [language]);
-  async function savePack() {
-    const request = new AbortController();
-    download.current = request;
-    setBusy(true); setMessage("");
-    try {
-      const result = await downloadPack(language, request.signal);
-      if (!request.signal.aborted) { setPack(result); setMessage("Public library downloaded."); }
-    } catch (error) {
-      if (!request.signal.aborted) setMessage(error instanceof Error ? error.message : "Download failed.");
-    } finally { if (!request.signal.aborted) setBusy(false); }
-  }
   return <main className="page reporting-workspace" id="main-content">
     <header className="vault-row"><h1>Offline workspace</h1><QuickExit /></header>
     <p role="status">{online ? "You are online." : "You are offline. Server features are unavailable."}</p>
     <p>Local inspection works without an account. A fresh offline launch cannot restore a private session. Sign in online to open your vault.</p>
     <nav aria-label="Offline navigation"><Link to="/">Home</Link>{" · "}{auth.user ? <Link to="/app/vault">Evidence Vault</Link> : <Link to="/login">Sign in</Link>}</nav>
-    <section className="panel phase-panel">
-      <h2>Public offline library</h2>
-      <button className="button" disabled={!online || busy || !("caches" in window)} onClick={() => void savePack()}>Download public library</button>
-      {message && <p role="status">{message}</p>}
-      {!pack && <p>No public library downloaded for this language.</p>}
-      {pack && <>
-        <p>Saved {new Date(pack.downloaded).toLocaleDateString()}. Go online to check current official guidance.</p>
-        {language !== "en" && <p>Draft translations need native-speaker review. Official guidance may appear in English.</p>}
-        <div lang={language}>{pack.lessons.map((lesson) => <details key={lesson.slug}>
-          <summary>{lesson.title}</summary><p><strong>{lesson.objective}</strong></p><p>{lesson.content}</p><p>{lesson.scenario}</p>
-        </details>)}</div>
-        {pack.resources.map((item) => <details key={item.slug}><summary>{item.name}</summary>
-          <p>{item.explanation}</p><p>{item.limitations}</p><p>{item.last_verified}</p>
-          <a href={item.url} target="_blank" rel="noreferrer">{item.source}</a>
-        </details>)}
-      </>}
-    </section>
+    <OfflineLibrary language={language} manage={Boolean(auth.user)} />
     <section className="panel phase-panel"><h2>Local privacy checklist</h2>
       <p>These checkmarks are kept for this visit.</p>
       {["Review who can see your profile.", "Check location sharing from a safer device.", "Think through changes to shared accounts."].map((line) =>

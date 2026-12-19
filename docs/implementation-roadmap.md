@@ -179,7 +179,7 @@ Open limits:
 - The OpenAI on path is covered by pytest with a stub provider. The browser test environment has no provider configured.
 - A request already sent to OpenAI cannot be recalled by turning the integration off.
 - The offline library state is per browser and is not shown on other devices.
-- Integration changes are recorded as consent receipts. Dedicated `audit_events` entries are part of production hardening (10.8).
+- Integration changes are recorded as consent receipts, and since 10.8 also as `audit_events` rows.
 
 ### 10.3 Password reset
 
@@ -238,3 +238,272 @@ Open limits:
 - SMTP delivery was tested against a stub SMTP client only. Sending through a real relay, including SPF/DKIM alignment for the sender domain, has to be checked during deployment.
 - A non-development deployment refuses to start until `MAIL_PROVIDER` is set to `smtp` or `disabled`.
 - The file outbox used by browser tests holds live reset links. It is development-only and should be cleared after testing.
+
+### 10.4 OCR-assisted SafeShare
+
+SafeShare now offers **Find suggestions** alongside manual redaction. Drawing and coordinate entry are unchanged.
+
+- **Where text recognition runs.** It runs in the browser with tesseract.js 7, loaded only when the user asks.
+  - **Self-hosted files.** The Web Worker, the WebAssembly core and the English, Sinhala and Tamil language data are copied from npm into `/ocr/` at build time and served by MEDUSA itself. No CDN or third party is contacted.
+  - **The image stays local.** It is passed only to the in-browser worker.
+  - **Footprint.** Language data is not cached in IndexedDB. The worker is terminated after each run, when SafeShare closes, on vault lock and on Quick Exit.
+  - **Download size.** The OCR files are not in the offline precache. Only one of three core builds is fetched, about 3.9 MB, plus 1.1–3.0 MB per language.
+- **What it detects.** A pure detection module (`redactionSuggestions.ts`) finds:
+  - phone numbers, including spaced Sri Lankan formats with or without `+94`, while ignoring dates and over-long digit runs
+  - email addresses
+  - `@handles`. When OCR reads an underscore as a space, it covers the next close word too.
+  - profile links on common platforms
+  - names: the names the user types (kept in memory only), words after name labels in English, Sinhala and Tamil, and runs of capitalised Latin words
+- **Confidence.** Each suggestion is marked *Likely* or *Possible*. Boxes are padded by 20% of the text height.
+- **Confirmation.** Suggestions appear as dashed outlines on the preview only and are never exported. Nothing is pre-selected. The user ticks each suggestion and presses **Apply selected**; applied boxes become ordinary masks that can be undone. There is no "select all".
+- **CSP.** The local Content Security Policy adds `'wasm-unsafe-eval'` so WebAssembly can compile. JavaScript `eval` stays blocked, and a release test asserts this.
+- **Change from the original plan.** The roadmap first planned server-side OCR in `ai-engine/` with OpenCV preprocessing. Recognition is client-side instead, so images never leave the device.
+
+Verification on 2026-12-19:
+- **Detection unit tests.** Four Playwright unit tests cover phone formats and dates, emails, handles including split handles, profile links, typed names, label cues in all three languages, capitalised runs, and box padding.
+- **English browser test.** It runs real OCR on a fictional rendered screenshot and checks that:
+  - every request goes to the MEDUSA origin, nothing is POSTed, and no IndexedDB cache is created
+  - phone, email, handle and name suggestions appear
+  - nothing is applied before confirmation
+  - the export blacks out exactly the confirmed identifiers, leaves the unconfirmed name visible, and contains no outline pixels
+  - axe reports no violations on the panel in either theme
+- **Sinhala and Tamil browser test.** It reads names rendered in Noto Sans Sinhala and Noto Sans Tamil with the self-hosted data.
+- **Stability.** The OCR specs passed 18 of 18 on repeat.
+- **Accessibility test fix.** The existing release check could measure contrast mid-transition after a theme switch, so it now waits for transitions to finish. It passed 16 of 16 on repeat.
+- **Builds.** TypeScript and the production build passed. `npm audit` reported 0 vulnerabilities.
+- **Backend.** No backend change was needed. The backend suite passed 125 tests with 1 skip, including the merged companion tests.
+- **Full browser run.** All 30 Playwright tests passed, including the emailed-link password reset through the file outbox.
+
+Open limits:
+- OCR is a helper, not a guarantee. It misses stylised fonts, low-contrast text, handwriting, rotated or curved text and text inside photos. Accuracy on real Sinhala and Tamil screenshots has not been measured.
+- Faces, profile pictures, addresses, locations and other identifiers are not detected. Manual redaction is still required for them.
+- Name detection is heuristic: it can miss names, and it flags capitalised phrases that are not names. Sinhala and Tamil names are found only with a label or when the user types them.
+- The first use needs a connection to the MEDUSA server, about 5–7 MB for English. Suggestions do not work fully offline.
+- Recognition of large images takes several seconds on mid-range phones, and memory use was not measured on physical devices.
+- Sinhala and Tamil interface text for this panel is a draft pending native-speaker review.
+
+### 10.5 Trusted Circle verification and reminders
+
+Trusted Circle adds mutual verification between two MEDUSA accounts, and optional check-in reminders in the user's own calendar.
+
+- **How verification works.** It is a two-step check that both people do together, in person or on a call they already trust:
+  1. One person presses **Start a check** for their contact and reads out a one-time invite code (10 characters, valid for 15 minutes).
+  2. The other person enters it on their own contact. Both screens then show the same six-digit comparison code, derived from the check id and a random value from each side.
+  3. Each person confirms that the codes match. Only when both confirm do both contacts show **Verified with each other**. A single "Codes do not match" sets both contacts back to *Not verified* and ends the check.
+- **What the server stores.** Migration `0011_contact_verification` adds the short-lived `contact_verifications` table with FORCE RLS:
+  - Either participant can read or delete a check. Only the initiator can create one, and nobody can update one directly.
+  - Joining and confirming go through two SECURITY DEFINER functions with a fixed search path. They are the only way to set a contact to `mutually_verified`.
+  - The invite code is stored only as SHA-256. The row is deleted when the check ends. A check cannot live longer than 30 minutes (a check constraint).
+- **Abuse limits.**
+  - Wrong codes are counted per account. After 10 rejections in an hour, joining returns 429.
+  - Unknown, used, expired and self-issued codes give the same error.
+  - Changing a contact's encrypted channel resets that contact to *Not verified*.
+- **What the other person learns.** Only that a MEDUSA account joined their check. Neither side sees the other's alias, email or channel. Audit events record the join, the rejection and the verification for each account, without codes.
+- **Reminders.** **Check-in reminders (optional)** builds an `.ics` calendar file on the device:
+  - The user picks a neutral title (*Check-in*, *Call a friend*, *Personal reminder* or their own), a time, and no repeat, daily or weekly repeat.
+  - The file has a private class, a display alarm and no description, location, URL or MEDUSA name. It is always saved as `reminder.ics`.
+  - MEDUSA stores and sends nothing.
+  - In discreet mode the title is forced to *Reminder* and cannot be changed. If preferences cannot be loaded, the panel behaves as if discreet mode is on.
+
+Verification on 2026-12-19:
+- **API tests.** Four integration tests cover:
+  - the complete start, join, compare and confirm flow
+  - mismatch, cancel and reset
+  - expiry, reuse, own-code and wrong-code rejection
+  - the hourly limit
+  - channel-change reset and forged `verification_status` updates
+- **Security tests.** Two security tests cover:
+  - outsiders reading, cancelling or confirming someone else's check
+  - RLS visibility to non-participants
+  - direct UPDATE and responder INSERT attempts by the app role
+  - cross-account status updates
+  - the 30-minute limit
+- **Schema.** `alembic check` reported no drift. The downgrade to `0010_password_reset` and the upgrade back to head both succeeded.
+- **Backend suite.** The `tests/` suite passed 131 tests with 1 skip. The merged launcher tests in `scripts/test_local_launcher.py` need Windows PowerShell; they passed 5 of 5 on the Windows host.
+- **Browser tests.** Three Playwright tests cover:
+  - the calendar file format, escaping, and the absence of MEDUSA, contact or location text
+  - two browser contexts with two fictional accounts verifying each other, rejecting a wrong code, a mismatch clearing both, cancelling a check, and axe on the comparison step
+  - the reminder download, the forced *Reminder* title in discreet mode, and the Tamil translation
+  - They passed 12 of 12 on repeat.
+- **Builds.** TypeScript and the production build passed.
+- **Full browser run.** All 33 Playwright tests passed, including the emailed-link password reset through the file outbox.
+
+Open limits:
+- Both people need a MEDUSA account. There is no verification with someone outside MEDUSA.
+- After a check ends, the server keeps no link between the two accounts. If one person later removes the contact, marks it not verified or changes its channel, the other person's badge does not change.
+- The invite code is shown only once. If the page is reloaded before the other person joins, the check must be cancelled and started again.
+- Progress updates by polling every three seconds while a check is open. There are no push notifications.
+- Reminders exist only as a calendar file. There are no in-app or push notifications. Anyone who can see the user's calendar can still see the neutral title and time, and MEDUSA cannot remove a reminder that was already imported.
+- Verification proves only that the two people compared codes. It does not prove identity, and it cannot detect a contact who is themselves unsafe.
+- Sinhala and Tamil interface text for these panels is a draft pending native-speaker review.
+
+### 10.6 Offline trilingual content
+
+The Learning Hub and the legal and reporting directory can be saved in English, Sinhala and Tamil and read without a connection.
+
+- **Translated directory.** The legal directory now has draft Sinhala and Tamil text for every entry's name, explanation, limitations and jurisdiction. `GET /resources` takes `language`.
+  - Sources, URLs and "last checked" dates are the same in every language.
+  - Organisation names in the source field stay as the organisations publish them, and the linked official pages are mostly in English.
+- **One pack per language.** `GET /public-library?language=` returns a language's lessons (without answers) and directory in a single public pack, with:
+  - a `content_updated` date
+  - the directory check date
+  - `translation_status` (`source` for English, `pending_native_review` for Sinhala and Tamil)
+  - a `version` derived from the text
+- **Saving.** On **Offline workspace**, **Save library for offline use** downloads all three languages and only then stores them. A failed download never leaves a mix of old and new packs.
+  - The packs go into Cache Storage (`medusa-public-library-v2`) under the same-origin keys `/public-library/{en,si,ta}.json`. Each pack is validated field by field, and resources whose links are not HTTPS are dropped.
+- **Service worker.** It answers those keys from the saved copy only. A missing copy is a 404, never a network request or the app shell.
+  - The library cache is kept across app updates.
+  - The old per-language cache (`medusa-public-reference-v1`) is deleted, so people who saved the old library need to save it again.
+- **Last updated and refresh.** The panel shows when the content last changed, when it was saved on this device, and when the directory links were last checked.
+  - **Check for updates** downloads again and reports whether anything changed.
+  - Integrations shows the same dates per language and still removes one language or all of them.
+- **Reading offline.** Learning Hub and Legal Resources fall back to the saved copy when the device is offline or the server returns a 5xx error. Both now stay available offline instead of showing "Connection required".
+  - A notice says the copy is saved on the device and gives its content date.
+  - Quiz answers cannot be checked offline.
+  - A refused request (4xx) is still shown as an error.
+- **Review marking.** Every Sinhala and Tamil view of this content shows a **Pending native-speaker review** badge with a note to check the official source. This covers the offline workspace, Learning Hub, Legal Resources and Integrations.
+- **Language choice.** Legal Resources follows the interface language. Learning Hub opens in it and keeps its own lesson-language selector.
+
+Verification on 2026-12-19:
+- **API tests.** Three integration tests check that:
+  - every language pack is complete and marked with the right status
+  - translated directory text is in the right script while links, sources and dates are unchanged
+  - versions are stable and distinct per language
+  - the language filter works and unsupported languages return 400
+  - packs are identical for anonymous and signed-in callers
+- **Security tests.** Two security tests check that private case and contact text never enters a pack, and that the endpoint is read-only and rejects unexpected input without echoing it.
+- **Browser tests.** Three Playwright tests cover:
+  - validation of saved packs
+  - all three languages saved through the service worker, the 404 before saving, "already up to date", reading English, Sinhala and Tamil offline with the review badge, and axe in Sinhala
+  - Learning Hub and Legal Resources falling back to the saved copy offline, with quiz checking disabled, and the Tamil directory online
+- **Updated tests.** The existing offline, Integrations and Learning Hub tests now use the new labels and cache keys.
+- **Stability.** The new browser tests passed 12 of 12 on repeat.
+- **Builds.** TypeScript and the production build passed.
+- **Full suites.** The backend suite (`tests/`) passed 136 tests with 1 skip, and all 36 Playwright tests passed.
+
+Open limits:
+- Sinhala and Tamil lessons, directory entries and interface text are drafts. None has had native-speaker or legal review, and the official pages they link to are mostly in English.
+- Saving is manual. A saved copy is not refreshed automatically, and nothing reminds the user when it becomes old beyond the dates shown.
+- The library can be read offline only in a browser that already has the app and the saved copy. A fresh offline launch can show the offline workspace, but not signed-in pages.
+- Quiz answers are checked by the server, so lessons are read-only offline and progress is not recorded.
+- The `content_updated` date is set by hand when the text changes. The `version` hash detects changes even if someone forgets to update it.
+- Cache Storage can be cleared by the browser under storage pressure. A saved library proves only that this text was saved, and it does not replace checking current official guidance.
+
+### 10.7 Detection accuracy
+
+The local rule engine (`ai-engine/medusa_ai/rules.py`) is now `harassment-rules-2.0`.
+- **Quoted and fictional speech.**
+  - A threat inside quotation marks is ignored when the sentence frames it as a film, teledrama, song, game, script or rehearsal line, in any of the supported languages.
+  - Weaker cues such as "said" or "wrote" suppress only the quoted span, so "he said 'I will kill you'" followed by an unquoted threat still matches.
+  - Apostrophes inside words are not treated as quotes.
+- **Indirect threats.** Phrases such as "better watch your back", "you'll regret this" and "something might happen to your family", with Sinhala, Tamil and Romanized equivalents.
+  - Negated forms ("I would never hurt you") are excluded.
+  - Delivery, sports, game and joke contexts are excluded.
+  - Warnings about a third party are excluded.
+- **Multilingual and mixed text.**
+  - Vocabulary for Sinhala, Tamil, Singlish, Tanglish and mixed-script text.
+  - Invisible formatting characters are stripped.
+  - Word-start checks stop Sinhala and Tamil verbs from matching inside longer words (for example ගහනවා inside කෑගහනවා, "shout") and stop ஆனால் ("but") from matching as a condition.
+- **Category logic.**
+  - A conditional threat to share private material is labelled blackmail and coercion.
+  - Personal-information disclosure is a threat.
+  - An insult needs a target in the same sentence.
+  - Every finding still quotes an exact span of the minimized text.
+- **Evaluation.**
+  - `ai-engine/evaluation/evaluate.py` now reports label and message metrics per language group and checks them against the targets.
+  - It verifies the frozen set's hash before running, and its `--summary` flag hides individual errors.
+  - New sets: a 96-item dev set (for tuning) and a 144-item frozen set (6 groups × 12 harmful + 12 benign). Both are fictional.
+
+Results (details in `ai-engine/evaluation/README.md`):
+
+| Dataset | Precision | Recall | Benign flagged |
+| --- | ---: | ---: | ---: |
+| Rules 1.0 on frozen v2 | .429 | .032 | 4 of 72 |
+| Dev v2 (tuning) | .985 | 1.000 | 0 of 48 |
+| Frozen v2 (not independent) | 1.000 | 1.000 | 0 of 72 |
+| Phase 9 challenge (not tuned on) | .857 | .706 | 0 of 12 |
+| v1 regression | .857 | 1.000 | 0 of 13 |
+
+Verification on 2026-12-19:
+- **Integration tests.** `tests/integration/test_detection_rules_v2.py` checks:
+  - 17 behaviour cases written as new sentences (not taken from any dataset)
+  - the dev-set targets
+  - the frozen set's balance and its separation from the dev set
+  - that a modified frozen file is refused
+- **Security tests.** `tests/security/test_detection_rules_robustness.py` checks:
+  - seven hostile inputs (long, repetitive, nested-quote and mixed-script), each classified in under 1.5 s
+  - that finding quotes are exact substrings and never contain the masked phone number or email
+- **Browser test.** `frontend/e2e/detection-rules.spec.ts` checks that, on AI Detection:
+  - an indirect threat is highlighted
+  - a quoted teledrama line is not flagged
+  - Romanized Sinhala blackmail is labelled blackmail and coercion
+- **Full suites.** The backend suite (`tests/`) passed 163 tests with 1 skip, and all 37 Playwright tests passed.
+
+Open limits:
+- The recall target is not met on the only data the rules were not written alongside. On the Phase 9 challenge set recall is .706. English found 0 of 3 labels and Tanglish 1 of 3, because those threats use no cue words the rules know.
+- The frozen v2 set is not independent. The same author wrote it, the dev set and the rules in one session, so its perfect score is an upper bound, not an estimate of real-world accuracy.
+- No native speaker has written or checked any Sinhala, Tamil or Romanized item or rule. Romanized spelling varies far more than the sets cover.
+- Labelling conventions differ between sets. Rules 2.0 add coercion to conditional threats, while v1 and part of the challenge set label only blackmail or threat; that difference causes every remaining false positive.
+- The rules are lexical. A real threat phrased as a game, film or joke reference can be suppressed, and threats spread across several messages are not linked.
+- A blind set written and labelled by people who have not seen the rules is needed before any accuracy claim.
+
+### 10.8 Production hardening
+
+- **Shared rate limiter.** `backend/app/core/rate_limit.py` replaces the per-process limit tables in authentication and the companion.
+  - With `RATE_LIMIT_BACKEND=redis`, every worker shares one sliding window, run as an atomic Redis script on Redis's clock.
+  - Keys are HMAC digests, never raw addresses or session ids.
+  - If Redis is unreachable, workers fall back to their own memory limits and log one generic line.
+  - The settings refuse more than one worker without Redis, an unauthenticated Redis outside development, or a missing key secret.
+- **Audit events.** `backend/app/services/audit.py` writes `audit_events` in the same transaction as these actions:
+  - sign-in success and failure, registration, logout and session revocation
+  - account, case, incident, evidence and report deletion, and report export
+  - consent grant and revoke
+  - Trusted Circle add and remove
+  - integration switches and external AI requests
+
+  Metadata passes an allowlist and other fields are dropped and counted. No email, token, address, device label, title or user text is stored.
+- **Log redaction.** A redacting filter covers the API's log handlers. Configuration errors no longer echo environment values.
+- **JWT keys from files.** `JWT_PRIVATE_KEY_FILE` and `JWT_PUBLIC_KEY_FILE` let EdDSA keys come from Docker secrets.
+- **HTTPS deployment.**
+  - `deploy/Caddyfile` and `deploy/proxy.Dockerfile` serve the built PWA and proxy the API behind automatic HTTPS, with security headers and correct caching. Missing files return 404, never the app shell, and there is no access log.
+  - `deploy/compose.production.yml` adds Redis and the proxy under the `production` profile. It runs the API with several workers that trust forwarding headers only from the proxy, and keeps the database and Redis on an internal network.
+  - `deploy/production.env.example` lists every setting.
+  - Everything is documented in `docs/deployment-plan.md`.
+
+Verification on 2026-12-19:
+- **Limiter tests.** `tests/security/test_rate_limit_shared.py` (11 tests) covers:
+  - memory window and bounds
+  - digest keys
+  - unsafe settings refused, and errors that do not echo secrets
+  - key files
+  - Redis outage fallback with a clean log
+  - against a real Redis: two workers sharing one budget with only digests stored, and 40 concurrent requests across 4 clients allowing exactly 10
+
+  The two Redis tests run when `MEDUSA_TEST_REDIS_URL` is set and skip otherwise.
+- **Audit tests.** `tests/security/test_audit_events.py` (6 tests) covers:
+  - metadata allowlisting
+  - unregistered events refused
+  - log scrubbing
+  - the full action flow writing the expected events with no personal values
+  - anonymous rows for unknown-account sign-in and account deletion
+  - RLS: a user sees only their own rows and cannot write rows naming another account
+- **Updated tests.** Existing rate-limit tests in the phase-one, password-reset and companion suites now patch the shared limiter. The Trusted Circle audit test now ignores the new add and remove events.
+- **Live production stack.** The overlay ran locally with a test certificate:
+  - all services healthy, and only the proxy published
+  - headers, redirect, host check and 404 behaviour confirmed
+  - forged `X-Forwarded-For` headers did not bypass the shared login limit across two workers
+  - Redis held only a digest, and logs held no addresses
+  - limiting continued during a Redis outage
+- **Browser test.** `frontend/e2e/production.spec.ts` (2 tests) passed 8 of 8 runs against that stack. It skips without `MEDUSA_E2E_PRODUCTION_URL`.
+- **Full suites.** The backend suite (`tests/`) passed 180 tests with 1 skip. In the browser suite 37 tests passed and the 2 production tests skipped as designed.
+
+Open limits:
+- **Not on a public host.** The deployment has not run on a public host with a real certificate, and there is no CI, backup automation, monitoring or alerting.
+- **Unpinned images.** Image tags are not pinned to digests.
+- **Per-worker limits remain.**
+  - AI analysis and image screening concurrency slots are still per worker.
+  - During a Redis outage the authentication limits are per worker.
+  - Restarting Redis clears all counters.
+- **Request order.** Malformed requests are rejected by validation before the rate limiter runs. They are cheap, but are not counted.
+- **Audit retention.** There is no retention period, export or review screen for audit events, and failed sign-ins are recorded without alerting.
+- **Single host.** Several hosts need shared PostgreSQL and Redis and a load balancer, which this configuration does not include.

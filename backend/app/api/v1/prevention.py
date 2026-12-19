@@ -19,6 +19,7 @@ from app.services.attack_chain import case_lock, confirmed_categories, scoped
 from app.services.auth import now
 from app.services.core import get_case
 from app.services.privacy_guides import AUDIT, GUIDES
+from app.services.public_library import pack
 
 router = APIRouter(tags=["Prevention and academy"])
 AuditState = Literal["reviewed", "concern", "done"]
@@ -102,6 +103,16 @@ async def save_assessment(data: Assessment, db: Db, actor: Current):
 @router.get("/academy/public-lessons")
 async def public_lessons(language: Language = "en"):
     return {"version": VERSION, "items": [lesson(key, language) for key in LESSONS]}
+
+
+@router.get("/public-library")
+async def public_library(language: Language = "en"):
+    """One language of public lessons and the legal directory, for the opt-in offline library.
+
+    Like every API response it is sent no-store. The browser keeps a copy only when the user saves
+    the library, in Cache Storage under a same-origin key that the service worker serves.
+    """
+    return pack(language)
 
 
 @router.get("/academy/lessons")

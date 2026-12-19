@@ -36,7 +36,7 @@
 
 ### 2.3 CSRF, XSS & CORS Controls
 - **CSRF:** Registration, login, refresh, and logout require an exact allowed `Origin` and `X-MEDUSA-CSRF: 1`. Refresh and logout additionally require the `HttpOnly` cookie. Other API mutations use a bearer token kept in memory.
-- **XSS:** Strict `Content-Security-Policy` (CSP) forbidding `unsafe-inline` scripts, blocking arbitrary external `connect-src`/`img-src`, React automatic escaping, and zero `dangerouslySetInnerHTML`.
+- **XSS:** Strict `Content-Security-Policy` (CSP) forbidding `unsafe-inline` scripts and `unsafe-eval`, blocking arbitrary external `connect-src`/`img-src`, React automatic escaping, and zero `dangerouslySetInnerHTML`. `'wasm-unsafe-eval'` is allowed only so the SafeShare OCR worker can compile WebAssembly.
 - **CORS:** Explicit allowlist from `CORS_ORIGINS` env variable (no wildcard `*` when `allow_credentials=True`); allowed methods restricted to `GET, POST, PATCH, DELETE, OPTIONS`.
 - **Transport:** TLS 1.3 enforced at reverse proxy in production with HSTS (`Strict-Transport-Security: max-age=31536000; includeSubDomains`).
 
@@ -54,7 +54,13 @@
 - Strips EXIF, GPS coordinates, camera model, and XMP/IPTC metadata client-side via canvas re-encoding or binary segment stripping.
 - Allows user manual black-box redaction over sensitive names/faces/numbers before export, preserving the original encrypted item separately.
 
-SafeShare exports a flattened PNG with opaque pixel masks and strips ancillary chunks from the new PNG. Image dimensions are bounded before decoding. PDFs are stored as opaque attachments and can be downloaded explicitly. The app does not render PDFs, SVG, or HTML as evidence.
+SafeShare exports a flattened PNG with opaque pixel masks and strips ancillary chunks from the new PNG. Optional OCR suggestions work as follows:
+- Text is recognised in a browser Web Worker, using tesseract.js files and language data served from the MEDUSA origin. No image, text or name the user types leaves the device, and no third-party host is contacted.
+- Language data is not persisted in IndexedDB.
+- Suggestions are drawn only on the on-screen preview. A suggestion becomes a mask only after the user selects it and applies it.
+- The worker is terminated after each run and when the view closes, locks or quick-exits.
+
+Image dimensions are bounded before decoding. PDFs are stored as opaque attachments and can be downloaded explicitly. The app does not render PDFs, SVG, or HTML as evidence.
 
 The vault locks after five idle minutes, when the tab is hidden, on Quick Exit, and when its route or account changes. Discreet mode also locks on window blur. Locking drops application references to decrypted state. Browser memory management cannot guarantee immediate zeroization. Browser history, downloads, OS traces, and network records can remain. No service worker or cache storage participates in evidence handling.
 
@@ -114,7 +120,28 @@ Before sending any excerpt across Trust Boundary C (external LLM), the UI displa
 
 Dossier drafting uses owner-scoped case records. The default preview replaces titles with type labels and includes findings and relationships only when selected. Titles may still contain personal information after pattern-based masking. Check the report before exporting. Free-form personal statements and optional decrypted attachments are processed in the browser. JSON export can contain original bytes and image metadata. Prepare a sanitized copy in SafeShare if needed. Vault locking and Quick Exit clear the unlocked dossier workspace and revoke in-memory print image URLs. Downloaded files, clipboard contents, print jobs and operating-system activity are outside MEDUSA's control.
 
-The optional trusted contact channel uses browser-side AES-256-GCM with a fresh salt and IV, a versioned envelope and a separate PBKDF2-SHA-256 passphrase (600,000 iterations). A strong passphrase matters because leaked ciphertext could be guessed offline. Contact aliases, sharing scope, and recovery plans are owner-scoped database data. Avoid storing sensitive details in those text fields. The Trusted Circle has no automatic delivery, contact verification or shared access grant.
+The optional trusted contact channel uses browser-side AES-256-GCM with a fresh salt and IV, a versioned envelope and a separate PBKDF2-SHA-256 passphrase (600,000 iterations). A strong passphrase matters because leaked ciphertext could be guessed offline. Contact aliases, sharing scope, and recovery plans are owner-scoped database data. Avoid storing sensitive details in those text fields. The Trusted Circle has no automatic delivery or shared access grant.
+
+**Mutual contact verification (Phase 10.5).**
+- **Codes.**
+  - The invite code has about 49 bits of entropy (10 characters from a 30-symbol alphabet). It is stored only as SHA-256, works once and expires after 15 minutes. A check constraint caps any check at 30 minutes.
+  - Wrong codes are counted per account through audit events. Ten rejections in an hour block joining with 429.
+  - Unknown, used, expired and self-issued codes return the same error, so code guessing reveals nothing.
+- **Database access.**
+  - `contact_verifications` uses FORCE RLS. Participants can read and delete their own checks, only an initiator can insert one, and the app role has no UPDATE grant.
+  - Joining and confirming run in SECURITY DEFINER functions with a fixed `search_path`. These functions are the only path to `mutually_verified`, and the API rejects any attempt to set the status directly.
+- **What each side sees.** The comparison code is six digits derived from the check id and a random value from each side. Neither person sees the other's alias, email, channel or account id.
+- **Rules that reset or end a check.**
+  - A mismatch resets both contacts.
+  - Changing a contact's channel resets that contact.
+  - Every check row is deleted when it ends.
+- **What verification proves.** It shows that two account holders compared codes over a channel they chose. It is not identity proof. The users choose the out-of-band channel, and a check done over a monitored channel can be watched.
+
+**Check-in reminders.**
+- The `.ics` file is generated in the browser and downloaded as `reminder.ics`.
+- It has a neutral or user-chosen title, `CLASS:PRIVATE`, and no description, location, URL or product name.
+- Discreet mode forces the title *Reminder*. The panel fails closed to discreet behaviour when preferences cannot be loaded.
+- MEDUSA does not store, sync or send reminders. Once a reminder is imported, the calendar app and any calendar sharing settings control it.
 
 ## Phase 6 processing and review boundaries
 
@@ -132,6 +159,15 @@ The audit stores checklist states, and Academy scoring stores completion and bes
 
 The shell worker caches only known public build files. Authorized requests, API responses and decrypted records never enter the shell cache. Only the public Academy reading material and the official resource directory are explicitly downloaded into the separate public reference cache. HTTP requests use no credentials for this download. Clearing browser data also clears the downloaded material and can remove locally encrypted evidence.
 
+**Phase 10.6 public library.**
+- **Download.** The library is downloaded only when the user chooses to save it, from the public `GET /public-library` endpoint, without credentials.
+- **What is stored.** Every pack is validated before storage. Unexpected fields are dropped, and so are resource links that are not HTTPS.
+- **Where it is stored.** Packs go into `medusa-public-library-v2` under three fixed same-origin keys. API responses themselves are never cached, because they stay `no-store`.
+- **What the service worker serves.** It answers only those exact keys, from that cache, with a 404 when nothing is saved. It never forwards them to the network or falls back to the app shell.
+- **Contents.** The packs contain only public reference text. The endpoint returns identical content to anonymous and signed-in callers, and tests check that private case and contact text never appears in it.
+- **What a saved copy reveals.** It shows that MEDUSA reference material was saved in this browser. The Integrations page removes it per language or entirely.
+- **Offline pages.** Learning Hub and Legal Resources render the saved copy while offline. They do not cache or replay any authenticated request.
+
 The recovery draft uses the vault key and an account-bound recovery-draft purpose with the same reserved AES-GCM nonce scheme as evidence. Writes compare a local encrypted revision. Server synchronization requires authentication, case ownership and a matching baseline. Repeating an already-applied request is safe. The server preserves the reminder field during draft sync. On conflict the client offers the current server plan for review before choosing how to proceed. Draft text is neither stored in localStorage nor transmitted when connectivity returns automatically.
 
 Offline auth is restricted to the memory of an existing authenticated tab. A reload or new offline tab does not restore that account. Offline sign-out clears in-memory access and records a public boolean marker to block silent restoration; it does not revoke a server session until an online sign-in or session management action is available. Quick Exit clears protected UI, locks the vault and opens a neutral cached page while offline. Installation remains optional. No notification permission is requested.
@@ -143,3 +179,20 @@ The Compose frontend uses the production Vite bundle and a local same-origin API
 ### Phase 9 dependency verification
 
 The release updated Pillow and the backend test dependencies after auditing the original image. The installed packages in the rebuilt backend image and the frontend lockfile reported zero known advisories at the time of the checks. These audits cover advisories known to the configured databases when run.
+
+## Phase 10.8 production hardening
+
+- **Shared rate limits.** With `RATE_LIMIT_BACKEND=redis` every API worker draws on one sliding-window budget per client address (authentication routes) or session (companion).
+  - Redis and worker memory hold only HMAC digests of those keys, never a raw address or session id.
+  - The API refuses to start with several workers and no Redis, with a Redis URL that has no password outside development, or without a 32-character `RATE_LIMIT_KEY_SECRET`.
+  - If Redis fails, each worker falls back to its own limits rather than none, and logs one generic line.
+- **Client addresses behind the proxy.** Caddy overwrites `X-Forwarded-For` with the connecting address and strips `X-Real-IP` and `Forwarded`. Uvicorn trusts forwarding headers only from the proxy's fixed address, so a client cannot spoof an address to escape a limit. The local stack keeps `--no-proxy-headers`.
+- **Audit coverage.** Sign-in and sign-out, session revocation, account deletion, record deletion, report export, consent changes, Trusted Circle membership, integration switches and external AI requests write `audit_events` rows in the same transaction as the action.
+  - Metadata passes an allowlist of keys and values.
+  - Anything else is dropped and only counted.
+  - Keys resembling credentials or personal data are refused outright.
+  - Rows are inserted without `RETURNING`, so the API role can write an actor-less row (an unknown-account sign-in attempt) that it cannot read back.
+- **Log redaction.** A filter on the API's log handlers removes tokens, JWTs, credential parameters, reset-link fragments, email and IPv4 addresses, and URL-embedded credentials. It also replaces exception text and tracebacks with the exception type.
+- **Configuration errors.** Startup configuration errors list only the failed rules. Pydantic's default message would have repeated environment values, including secrets.
+- **Production edge.** HTTPS only, with HSTS, the strict CSP with `connect-src 'self'`, framing denied, and no access log. PostgreSQL and Redis sit on an internal network, and only the proxy publishes ports. JWT keys come from secret files. See `docs/deployment-plan.md`.
+- **Not covered.** There is still no WAF, no bot or credential-stuffing detection beyond per-address limits, and no alerting on audit events. Audit rows are retained indefinitely and are readable only by their actor through the API, or by an operator with database access.

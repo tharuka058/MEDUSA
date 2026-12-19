@@ -15,10 +15,14 @@
     "@fontsource/noto-sans-sinhala": "^5.3.0",
     "@fontsource/noto-sans-tamil": "^5.3.0",
     "@fontsource/playfair-display": "^5.3.0",
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/sin": "1.0.0",
+    "@tesseract.js-data/tam": "1.0.0",
     "@xyflow/react": "^13.0.3",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.18.7"
+    "react-router": "^7.18.7",
+    "tesseract.js": "7.0.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

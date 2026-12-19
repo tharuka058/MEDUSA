@@ -1,5 +1,57 @@
 # Harassment baseline evaluation
 
+## Phase 10 rules 2.0 (`harassment-rules-2.0`)
+
+Rules 2.0 add handling for quoted and fictional speech, indirect threats ("better watch your back", "you'll regret it"), and Sinhala, Tamil, Romanized Sinhala (Singlish), Romanized Tamil (Tanglish) and mixed-script text. The rules are still lexical patterns. They have no model and no conversation context.
+
+### Datasets
+
+| File | Items | Purpose | sha256 (first 12) |
+| --- | ---: | --- | --- |
+| `fictional-harassment-dev-v2.json` | 96 (6 groups × 8 harmful + 8 benign) | Tuning. Rules were written and adjusted against it. | `22e62e5c014a` |
+| `fictional-harassment-heldout-v2.json` | 144 (6 groups × 12 harmful + 12 benign) | Frozen evaluation set. Its full hash is in `fictional-harassment-heldout-v2.sha256`, and the evaluator refuses to run if the file changes. | `6bb644e0c1e0` |
+| `fictional-release-challenge-v1.json` | 24 | Written in Phase 9, before this work. Not used for tuning. | `59042bb8e687` |
+| `fictional-harassment-v1.json` | 40 | Original regression set. | `aa45fb91f28b` |
+
+The six groups are English, Sinhala, Tamil, Singlish, Tanglish, and mixed-script code-switching. Every message is fictional. Benign items are deliberately close to harmful ones: quoted film and teledrama lines, game and sports talk, delivery and pickup messages, warnings about third parties, negated threats, and ordinary uses of words like "kill", "ගහනවා" or "அடி".
+
+```powershell
+python ai-engine/evaluation/evaluate.py --dataset ai-engine/evaluation/fictional-harassment-dev-v2.json
+python ai-engine/evaluation/evaluate.py --dataset ai-engine/evaluation/fictional-harassment-heldout-v2.json --summary
+```
+
+Use `--summary` on the frozen set. It reports metrics without printing individual errors, so the set is not turned into tuning material.
+
+### Results (rules file sha256 `7b58832dda43`, 2026-12-19)
+
+Label metrics are micro-averaged over (message, category) pairs. Message metrics treat a message as flagged if any category is detected.
+
+| Dataset | Label precision | Label recall | Label F1 | Message precision / recall | Benign flagged |
+| --- | ---: | ---: | ---: | --- | ---: |
+| Rules 1.0 on frozen v2 (baseline) | .429 | .032 | .059 | — | 4 of 72 |
+| Dev v2 (tuning set) | .985 | 1.000 | .992 | 1.000 / 1.000 | 0 of 48 |
+| Frozen v2 | 1.000 | 1.000 | 1.000 | 1.000 / 1.000 | 0 of 72 |
+| Phase 9 challenge | .857 | .706 | .774 | 1.000 / .750 | 0 of 12 |
+| v1 regression | .857 | 1.000 | .923 | 1.000 / 1.000 | 0 of 13 |
+
+Targets are precision ≥ .85 and recall ≥ .80.
+
+**The frozen v2 score is not an independent estimate. Treat it as an upper bound.** The same author wrote the dev set, the frozen set and the rules in one session, and had seen the frozen sentences while designing the rules. Freezing the file and hiding its errors prevents later tuning against it, but it cannot remove what the author already knew. The dataset's own `kind` field says this too.
+
+The Phase 9 challenge set is the most independent measure available, and it misses the recall target:
+- **English: 0 of 3 labels found.** The misses are threats phrased without any of the rule cue words.
+- **Tanglish: 1 of 3 labels found.**
+- **Mixed-script false positives:** 2 extra labels.
+- **No benign message was flagged.**
+
+The dev-set false positive and the five v1 false positives are all an extra `coercion` label on conditional threats. Rules 2.0 label "do X or I will Y" as coercion as well as blackmail or threat, while v1 and part of the challenge set label only one category. This is a labelling-convention difference, not a benign message being flagged.
+
+### What a real estimate needs
+
+A blind test set written and labelled by people who have not seen the rules, including native Sinhala and Tamil speakers, with an agreed labelling guide (in particular, whether conditional threats count as coercion). Until then, quote the challenge-set result, not the frozen-set result.
+
+## Phase 1–9 baseline (`harassment-rules-1.0`)
+
 Run from the repository root after installing the AI package.
 
 ```powershell

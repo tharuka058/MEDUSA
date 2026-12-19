@@ -2,6 +2,9 @@ const build = "__MEDUSA_BUILD__";
 const assets = new Set(__MEDUSA_ASSETS__);
 const prefix = "medusa-shell-";
 const storage = prefix + build;
+// The opt-in public library is written by the page and kept across app updates. Only these exact keys are served.
+const library = "medusa-public-library-v2";
+const libraryPath = /^\/public-library\/(?:en|si|ta)\.json$/;
 
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
@@ -21,6 +24,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const previous = (await caches.keys()).filter((key) => key.startsWith(prefix) && key !== storage);
     await Promise.all(previous.slice(0, -1).map((key) => caches.delete(key)));
+    await caches.delete("medusa-public-reference-v1");
     await self.clients.claim();
   })());
 });
@@ -33,6 +37,12 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== self.location.origin || request.headers.has("Authorization")) return;
+  if (libraryPath.test(url.pathname) && !url.search) {
+    // Saved public reference text only. A missing copy is a 404, never a network request or the app shell.
+    event.respondWith(caches.open(library).then(async (cache) => await cache.match(url.pathname) ||
+      new Response('{"error":{"code":"NOT_SAVED"}}', { status: 404, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } })));
+    return;
+  }
   // Match the generated build list only. API, user content and arbitrary HTML never enter these caches.
   if (assets.has(url.pathname) && !url.search) {
     event.respondWith(caches.open(storage).then(async (cache) => await cache.match(url.pathname) || fetch(request)));

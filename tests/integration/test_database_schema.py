@@ -28,6 +28,7 @@ EXPECTED_TABLES = {
     "audit_events",
     "educational_resources",
     "password_reset_tokens",
+    "contact_verifications",
 }
 
 

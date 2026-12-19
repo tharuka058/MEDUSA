@@ -41,6 +41,12 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   </Privacy.Provider>;
 }
 
+/** True while discreet mode is on, or while preferences are still loading or unavailable (fail closed). */
+export function useDiscreetMode() {
+  const { preferences, loading, unavailable } = useContext(Privacy);
+  return preferences.discreet_mode || loading || unavailable;
+}
+
 export function QuickExit() {
   const { preferences } = useContext(Privacy);
   return <button className="soft-button quick-exit" onClick={() => quickExit(preferences.quick_exit_url)}

@@ -107,6 +107,6 @@ def test_actual_model_and_image_validation(clients, monkeypatch):
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["model_version"] == MODEL_VERSION
-    assert result["findings"][0]["category"] in {"model_manipulation_signal", "model_lower_signal"}
+    assert result["findings"][0]["category"] in {"model_manipulation_signal", "model_lower_signal", "model_inconclusive"}
     assert client.get(f"{case}/ai-runs", headers=owner).json()["items"] == []
     assert response.headers["Cache-Control"] == "no-store"

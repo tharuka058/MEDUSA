@@ -6,7 +6,7 @@ from secrets import token_urlsafe
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, ValidationError, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     jwt_secret_key: str = ""
     jwt_private_key_pem: str = ""
     jwt_public_key_pem: str = ""
+    # Multi-line PEM keys are easier to supply as mounted secret files than as env values.
+    jwt_private_key_file: str = ""
+    jwt_public_key_file: str = ""
     jwt_issuer: str = "medusa"
     jwt_audience: str = "medusa-web"
     access_token_expire_minutes: int = Field(default=15, ge=1, le=15)
@@ -49,6 +52,12 @@ class Settings(BaseSettings):
     public_app_url: str = ""
     password_reset_ttl_minutes: int = Field(default=30, ge=5, le=60)
     password_reset_hourly_limit: int = Field(default=3, ge=1, le=10)
+
+    # Request limits. "memory" is per worker; use "redis" whenever more than one worker runs.
+    rate_limit_backend: Literal["memory", "redis"] = "memory"
+    redis_url: SecretStr = SecretStr("")
+    rate_limit_key_secret: SecretStr = SecretStr("")
+    web_concurrency: int = Field(default=1, ge=1, le=64)
 
     database_url: str = "postgresql+psycopg://medusa_app@127.0.0.1:55432/medusa"
     migrator_database_url: str = "postgresql+psycopg://medusa_migrator@127.0.0.1:55432/medusa"
@@ -106,6 +115,23 @@ class Settings(BaseSettings):
                 raise ValueError("PUBLIC_APP_URL must be an absolute origin")
             if link.scheme != "https" and self.app_env != "development":
                 raise ValueError("PUBLIC_APP_URL must use HTTPS outside development")
+        if self.web_concurrency > 1 and self.rate_limit_backend != "redis":
+            raise ValueError("Use RATE_LIMIT_BACKEND=redis when WEB_CONCURRENCY is above 1")
+        if self.rate_limit_backend == "redis":
+            redis = urlsplit(self.redis_url.get_secret_value())
+            if redis.scheme not in {"redis", "rediss"} or not redis.hostname:
+                raise ValueError("Set REDIS_URL to a redis:// or rediss:// URL")
+            if self.app_env != "development" and not redis.password:
+                raise ValueError("REDIS_URL needs a password outside development")
+            if len(self.rate_limit_key_secret.get_secret_value()) < 32:
+                raise ValueError("Set RATE_LIMIT_KEY_SECRET (32+ characters) for shared rate limits")
+        for field in ("jwt_private_key", "jwt_public_key"):
+            path = getattr(self, f"{field}_file")
+            if path:
+                try:
+                    setattr(self, f"{field}_pem", Path(path).read_text(encoding="ascii"))
+                except (OSError, UnicodeDecodeError):
+                    raise ValueError("A JWT key file could not be read") from None
         if self.jwt_algorithm == "HS256" and self.app_env == "development":
             if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("replace-with-"):
                 self.jwt_secret_key = token_urlsafe(48)
@@ -134,4 +160,10 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Return cached application settings instance."""
-    return Settings()
+    try:
+        return Settings()
+    except ValidationError as error:
+        # Pydantic's default message repeats the input, which here includes secrets from the
+        # environment. Report only the rule that failed.
+        problems = "; ".join(str(item.get("msg", "invalid value")) for item in error.errors(include_input=False))
+        raise RuntimeError(f"Invalid MEDUSA configuration: {problems}") from None

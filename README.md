@@ -14,19 +14,20 @@ Women and marginalized individuals face escalating risks of technology-facilitat
 
 ---
 
-## Planned Features
+## Implemented features
 
 - **Multi-Agent Digital Abuse Analysis**
-  - Automated classification of harassment, cyberstalking, hate speech, blackmail, and impersonation using LangGraph-orchestrated AI agents.
-  - Severity scoring, escalation detection, and contextual risk assessment.
+  - Experimental text classification using local rules in bounded LangGraph workflows, with an optional consent-gated external provider.
+  - Supporting excerpts, uncertainty, observed concerns, and user review before saving findings. No probability of future violence is calculated.
+  - Still-image face screening with manipulation, lower-signal, and inconclusive outcomes; profile and conversation-pattern assessments.
 - **Interactive Threat & Relationship Mapping**
-  - Visual incident timelines, perpetrator/account link graphs, and escalation flow diagrams powered by **React Flow**.
+  - Visual incident timelines and incident/account observation graphs powered by **React Flow**, with editable relationships and confirmation states.
 - **Privacy-First Evidence Vault**
-  - Tamper-aware evidence ingestion, metadata preservation, and structured incident reports ready for legal or platform reporting.
+  - Encrypted local originals, SHA-256 integrity checks, optional metadata sync, manual image redaction, and reviewed JSON/printable report exports.
 - **Safe & Accessible PWA Experience**
   - Installable mobile-first Progressive Web App with quick-exit safety patterns, offline readiness, and low-friction reporting workflows.
 - **Actionable Safety Guidance & Support Pathways**
-  - Tailored mitigation steps, platform takedown guidance, and local/institutional support resource routing.
+  - Privacy checklists, learning lessons, recovery plans, manually prepared support messages, and dated official resource links.
 
 ---
 
@@ -60,7 +61,51 @@ MEDUSA/
 
 ---
 
-## Development setup
+## Run locally on Windows
+
+On Windows, install and start Docker Desktop with Linux containers, then double-click **medusa.cmd** or run this from the repository root:
+
+```powershell
+.\medusa.cmd
+```
+
+The launcher creates `.env` with random local credentials on the first run, preserves existing configuration, starts the database and migrations, builds the app, and opens http://localhost:5173. Python and Node are supplied by Docker. First startup requires internet access and can take several minutes.
+
+To also download and checksum-verify the optional Deepfake Scan model (approximately 51 MB):
+
+```powershell
+.\medusa.cmd start -WithImageModel
+```
+
+Run these commands in PowerShell or the VS Code terminal **inside the MEDUSA project folder**, where `medusa.cmd` and `docker-compose.yml` are located. For this checkout:
+
+```powershell
+cd "D:\Personal Projects\MEDUSA"
+.\medusa.cmd start -WithImageModel
+```
+
+| Command | Purpose |
+| --- | --- |
+| `.\medusa.cmd` | Start or rebuild the app and open the browser. |
+| `.\medusa.cmd start -WithImageModel` | Download/verify the optional image model, then start the app. Valid cached model files are reused. |
+| `.\medusa.cmd start -NoBrowser` | Start without opening a browser. |
+| `.\medusa.cmd model` | Download/verify only the model. Start the app afterward, or restart its backend if already running. |
+| `.\medusa.cmd status` | Show service status, including migration completion. |
+| `.\medusa.cmd logs` | Show the latest service logs. |
+| `.\medusa.cmd stop` | Stop services while retaining the database volume. |
+
+Keep your `.env`: an initialized database needs its original credentials. The launcher preserves existing configuration and refuses to generate replacement credentials if it finds an existing MEDUSA database volume. Existing placeholder credentials are not automatically replaced. Local vault files remain in the browser's storage, separately from Docker's database volume. No OpenAI key is needed for the local text rules or image scanner.
+
+After startup, register an account, create a case and incident, and open **Deepfake Scan**. Select the case, choose a PNG/JPEG face crop, approve processing, then click **Analyze**. Review the result and optionally save your decision to the incident.
+
+### Startup troubleshooting
+
+- **Docker unavailable:** open Docker Desktop, select Linux containers, wait for the engine to finish starting, then rerun the launcher.
+- **Missing `.env` with an existing database:** restore the original configuration. Changing passwords in `.env` does not rotate credentials in an initialized PostgreSQL volume.
+- **Model unavailable:** run `.\medusa.cmd start -WithImageModel`. Failed downloads or checksum mismatches stop installation; retry when connected. The backend also verifies checksums before inference.
+- **Service fails or a port is occupied:** run `.\medusa.cmd status` and `.\medusa.cmd logs`. Default local ports are 5173 (app), 8000 (API), and 55432 (database).
+
+## Development and manual setup
 
 MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
 
@@ -80,7 +125,7 @@ docker compose run --rm migrate python /app/database/seeds/seed_demo.py
 docker compose up -d frontend
 ```
 
-See the [deployment plan](docs/deployment-plan.md) for database ports, migrations, and tests.
+See the [deployment plan](docs/deployment-plan.md) for database ports, migrations, and tests. For a public HTTPS deployment (Caddy proxy, multi-worker API with shared Redis rate limits, internal database network), see its "Production deployment (HTTPS)" section and `deploy/`.
 
 Open `http://localhost:5173` for the app and `http://localhost:8000/api/v1/docs` for development API documentation. Keep the browser and API on the same site for the refresh cookie. Use fictional data for development.
 
@@ -107,13 +152,15 @@ Built for **NEXT HER 2026 Buildathon**
 
 Open **Reporting** from a case to select incidents, synced evidence references, reviewed findings and confirmed relationships. Review the preview and edit the heading and personal statement before exporting structured JSON or using the browser's print dialog to save a PDF. For optional device attachments, open the same workspace from the unlocked vault. Explicitly approve the attachments before each export. JSON can embed selected originals up to 12 MiB total. PDF supports PNG and JPEG previews. Both formats can include synced metadata references.
 
-The **Legal Resources** directory links to dated official Sri Lankan and platform guidance. The **Recovery Centre** saves a checklist, next step and optional in-app reminder per case. **Trusted Circle** saves aliases and optional encrypted channels and prepares text for manual sharing. The contact passphrase is needed to read an encrypted channel. MEDUSA does not send reports, messages or reminders outside the app.
+The **Legal Resources** directory links to dated official Sri Lankan and platform guidance. The **Recovery Centre** saves a checklist, next step and optional in-app reminder per case. **Trusted Circle** saves aliases and optional encrypted channels and prepares text for manual sharing. The contact passphrase is needed to read an encrypted channel. Two MEDUSA users can verify each other by comparing codes, and optional check-in reminders can be downloaded as a neutral calendar file. MEDUSA does not send reports, messages or reminders outside the app.
 
 ## Phase 6 advanced detection experiments
 
 Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** to compare supplied profile observations, and **Conversation patterns** from AI Detection. Each assessment asks for processing approval. You can review and save category decisions to an existing incident. The graph displays these decisions without proposing shared operators or relationships from them.
 
-The optional image model is a CPU experiment. Place both files from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored .model-cache directory, then run Docker Compose. Both files must match the checksums in ai-engine/medusa_ai/image_screening.py. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
+The still-image workflow checks the original and mirrored views and displays **Possible manipulation detected**, **Lower manipulation signal - authenticity unverified**, or **Inconclusive**. Weak or inconsistent outputs are inconclusive. This experimental consistency check cannot certify a file as real or fake, and its threshold has not been calibrated on an independent face benchmark. Review the source and context before relying on any result.
+
+The optional image model is a CPU experiment. Run `.\medusa.cmd start -WithImageModel` to install it automatically, or place both `deepfake_hybrid_final.onnx` and `deepfake_hybrid_final.onnx.data` from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored `.model-cache` directory, then run Docker Compose. Both files must match the checksums in `ai-engine/medusa_ai/image_screening.py`. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Inputs must be still PNG/JPEG face crops, at least 64 pixels per side, no more than 12 megapixels and 5 MiB. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
 
 See docs/ai-engine-design.md for model selection, evaluation commands and limitations. Video, audio, biometric identity matching and production forensic conclusions are outside this experiment.
 
@@ -127,6 +174,21 @@ See docs/ai-engine-design.md for model selection, evaluation commands and limita
 
 The prevention tools do not contact platforms or open recorded URLs. The audit does not inspect external accounts or devices. Pattern matching cannot guarantee that content is safe to share.
 
+## Ask MEDUSA companion
+
+Choose **Ask MEDUSA** at the bottom-right of a signed-in workspace. Ask how to check an image, save evidence, connect incidents or prepare a report. The companion provides step-by-step instructions and links to the relevant screens without changing the dashboard layout.
+
+- **Platform guide** works with no AI key. It matches questions to curated instructions and is labeled separately from AI answers. Guide instructions are currently in English.
+- **AI chat** uses the existing server-side `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and `OPENAI_API_KEY` configuration. Set a model available to your API project, then rebuild/start the backend with `.\medusa.cmd`. The companion shows AI chat as unavailable when configuration is missing; it never presents guide answers as generated AI.
+- Before **each** AI question, review the exact question, up to six recent chat messages, interface language and known page path. Common identifiers are masked, but this is not complete anonymization. Choose **Approve and send to OpenAI** to send that preview. Approval is bound to the text, model and signed-in session and expires after five minutes. The existing external-analysis flag also enables the optional text-analysis provider.
+- The companion cannot read cases, incident records or vault contents, run image scans, change settings, submit reports, or contact anyone. It explains the steps and leaves actions to you. Keep sensitive evidence, passwords and personal details out of questions.
+- Chats remain in browser memory and are not saved by MEDUSA. Closing, clearing, hiding the tab, locking evidence or signing out clears the chat and cancels pending browser requests. Clearing cannot retract text already sent to a provider. External processing follows that provider's API data policies. No API responses or chat messages are added to the service-worker cache.
+- Chat needs connectivity to MEDUSA. If the AI call fails or its output fails validation, a clearly labeled platform-guide fallback appears. API access requires sign-in and has bounded request sizes, rate limits, provider timeout and concurrency limits.
+
+Companion checks: `python -m pytest tests/companion --confcutdir=tests/companion -q` with backend/AI dependencies installed and `PYTHONPATH` including `backend` and `ai-engine`; browser checks: `npm run test:e2e -- companion.spec.ts` from `frontend/` against the running frontend. Provider tests use mocked responses and do not send real questions externally.
+
+The companion backend suite passed 10 tests covering authentication, input limits, guide-only processing, preview approval, changed-text/session rejection, configuration revocation, labeled fallback, rate limiting and validated provider navigation. Three browser scenarios cover guide navigation, per-question AI approval, chat clearing, mobile layout and a scoped automated accessibility audit. A generated-account browser walkthrough also exercised guide answers against the running backend; its temporary accounts were removed. TypeScript and the production build pass. Live external-provider quality and native-speaker review remain unverified.
+
 ## Phase 8 PWA and offline use
 
 Open **Offline tools and installation** from the workspace. Use a production build on HTTPS or localhost to install the app shell. On a supported browser, use its Install or Add to Home screen menu. Android and desktop installation depend on browser support. Installation can make a MEDUSA icon visible. Use **Apply update** after saving work when an update is ready.
@@ -134,7 +196,7 @@ Open **Offline tools and installation** from the workspace. Use a production bui
 | Capability | Offline availability |
 | --- | --- |
 | App shell and local privacy inspection and SafeShare | Available after the production shell is installed. These tools can be used without an account. |
-| Public Academy reading and safety resources | Available after downloading the public library for the selected language. Scored quizzes and progress require MEDUSA. Check live sources when connected. |
+| Public Academy reading and the legal and reporting directory | Available in English, Sinhala and Tamil after choosing **Save library for offline use** on the offline workspace. Learning Hub and Legal Resources then show the saved copy while offline. **Check for updates** refreshes it, and the panel shows when the content was last updated and when it was saved. Sinhala and Tamil text is marked *Pending native-speaker review*. Scored quizzes and progress require MEDUSA. Check live sources when connected. |
 | Local privacy checklist | Available in the restricted workspace for the current visit. Account audit progress requires MEDUSA. |
 | Unlock, add, read, hash and redact local vault evidence | Available in the same previously authenticated tab with the vault passphrase. A fresh offline tab or reload opens the restricted workspace. |
 | Encrypted recovery draft | Available from the unlocked vault. Attach or review a case online. Synchronization is explicitly requested and uses the current case plan for conflict detection. |
@@ -169,3 +231,38 @@ The page also lists your full consent history, where you can withdraw individual
 - A reset does not unlock the Evidence Vault, whose passphrase never leaves your device.
 - In local development the email is printed to the backend log (`docker compose logs backend`) rather than sent.
 - For production, set `MAIL_PROVIDER=smtp` and the `SMTP_*` values in `.env`. See the deployment plan.
+
+**SafeShare suggestions.** In SafeShare, choose **Find suggestions** to look for phone numbers, email addresses, handles, profile links and names in the image.
+- Text is read inside your browser. The image, its text and any names you type are never uploaded.
+- The recognition files come from the MEDUSA server, not a third party, the first time you use it.
+- Suggestions show as dashed outlines and are never exported on their own. Tick the ones you want and choose **Apply selected**; you can still undo them or draw boxes yourself.
+- OCR can miss text, and it does not detect faces or locations. Always check the sanitized preview before exporting.
+
+**Verify a trusted contact.** In **Trusted Circle**, select a contact and use **Verify with each other**. Do this together, in person or on a call you already trust.
+- One person chooses **Start a check** and reads the invite code aloud. The other enters it on their own contact for that person.
+- Both screens then show a six-digit comparison code. Each person confirms only if the codes are the same. Both contacts show **Verified with each other** only after both people confirm.
+- Both people need a MEDUSA account. MEDUSA never messages the other person.
+
+**Check-in reminders.** In **Trusted Circle**, **Check-in reminders (optional)** creates a calendar file on your device with a neutral title such as *Check-in*. You then open it in your own calendar app.
+- The file contains no details and never mentions MEDUSA.
+- In discreet mode the title is always *Reminder*.
+- Anyone who can see your calendar can still see the title and time.
+
+## Latest fixes and verification
+
+- **JPEG uploads:** fixed a preprocessing crash caused by checking an animation property absent from JPEG images. Still JPEG and PNG inputs are supported; animated PNG files remain rejected.
+- **Image screening:** the `screen-v2` workflow checks original and mirrored views. Weak signals or class disagreement return `model_inconclusive`. The result panel explains the outcome and next steps; the category can be reviewed and saved using the existing consent and case-ownership checks. Two views use the same model and do not independently establish authenticity.
+- **Evaluation:** image evaluation reports inconclusive counts and coverage separately from metrics on conclusive results, so abstentions are not counted as reference-class predictions.
+- **Local launcher:** first-run credentials are randomly generated, existing `.env` files are preserved, downloads are checksum-verified before replacing model files, and failed startup does not report the app as ready. Stopping retains the database volume.
+
+The focused image-screening tests (14) pass, including still JPEG/PNG preprocessing and animated-PNG rejection. After the JPEG fix, the rebuilt local backend reached healthy status, and approved JPEG and PNG API requests both returned HTTP 200 using the installed model and generated images; the temporary test account was deleted. Earlier checks passed the Windows launcher tests (5), TypeScript check, and frontend production build. The full API/browser suites were not rerun for this fix. Generated-image checks verify execution, not detection accuracy.
+
+To repeat the focused checks from the repository root, install Python with `numpy` and `pytest`, then run:
+
+```powershell
+python scripts/test_local_launcher.py
+$env:PYTHONPATH = 'ai-engine'
+python -m pytest ai-engine/evaluation/test_image_screening.py --confcutdir=ai-engine/evaluation -q
+```
+
+The launcher tests run on Windows with mocked Docker/downloads. The screening tests use synthetic outputs and do not require model weights. For TypeScript and build checks, run `npm ci`, `npm exec -- tsc --noEmit`, and `npm run build` from `frontend/`. Full integration/browser setup is described in the [deployment plan](docs/deployment-plan.md).

@@ -208,6 +208,63 @@ class TrustedContact(Base):
     )
 
 
+class ContactVerification(Base):
+    """Short-lived mutual verification check between two accounts' contact entries.
+
+    Rows are deleted when the check ends; joining and confirming happen in definer functions.
+    """
+
+    __tablename__ = "contact_verifications"
+    __table_args__ = (
+        UniqueConstraint("code_hash"),
+        UniqueConstraint("initiator_contact_id"),
+        UniqueConstraint("responder_contact_id"),
+        CheckConstraint(
+            "code_hash ~ '^[0-9a-f]{64}$' AND initiator_nonce ~ '^[0-9a-f]{64}$' "
+            "AND (responder_nonce IS NULL OR responder_nonce ~ '^[0-9a-f]{64}$')",
+            name="hex",
+        ),
+        CheckConstraint(
+            "expires_at > created_at AND expires_at <= created_at + interval '30 minutes'", name="short_lived"
+        ),
+        CheckConstraint(
+            "(responder_user_id IS NULL AND responder_contact_id IS NULL AND responder_nonce IS NULL "
+            "AND initiator_confirmed_at IS NULL AND responder_confirmed_at IS NULL) OR "
+            "(responder_user_id IS NOT NULL AND responder_contact_id IS NOT NULL AND responder_nonce IS NOT NULL "
+            "AND responder_user_id <> initiator_user_id)",
+            name="joined",
+        ),
+        Index("idx_contact_verifications_responder", "responder_user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    initiator_user_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    initiator_contact_id: Mapped[UUID] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("trusted_contacts.id", ondelete="CASCADE"), nullable=False
+    )
+    code_hash: Mapped[str] = mapped_column(CHAR(64), nullable=False)
+    initiator_nonce: Mapped[str] = mapped_column(
+        CHAR(64), nullable=False, server_default=text("encode(gen_random_bytes(32), 'hex')")
+    )
+    responder_user_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    responder_contact_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("trusted_contacts.id", ondelete="CASCADE")
+    )
+    responder_nonce: Mapped[str | None] = mapped_column(CHAR(64))
+    initiator_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    responder_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now()")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 class Notification(Base):
     """Discreet-safe notification record (sensitive details excluded)."""
 

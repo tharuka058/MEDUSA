@@ -23,6 +23,7 @@ from app.core.errors import ApiError
 from app.models import AIAnalysisRun, ConsentReceipt
 from app.repositories.core import page, require_owned
 from app.schemas.phase_one import Input
+from app.services import audit
 from app.services.auth import now
 from app.services.core import get_case, get_incident
 
@@ -199,6 +200,10 @@ async def execute(db, owner, case_id, data, external):
         status="running", model_provider=data.provider, model_version=external.version if external else RULE_VERSION,
     )
     db.add(run)
+    if external:
+        await db.flush()
+        await audit.record(db, owner, "ai.external_analysis_requested", resource_type="ai_analysis_run",
+                     resource_id=run.id, provider="openai")
     await db.commit()
     run_id = run.id
     started = now()

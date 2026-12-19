@@ -31,8 +31,9 @@ CONVERSATION_LABELS = {
     "threat_or_blackmail": "Existing harassment rules found possible threats or blackmail.",
 }
 IMAGE_LABELS = {
-    "model_manipulation_signal": "The face-image model assigned a higher output to its manipulation class.",
-    "model_lower_signal": "The face-image model assigned a higher output to its reference class.",
+    "model_manipulation_signal": "The face-image model consistently favored its manipulation class on the original and mirrored views. This is a possible deepfake signal, not proof of editing.",
+    "model_lower_signal": "The face-image model consistently favored its reference class on the original and mirrored views. This does not verify that the image is real or unedited.",
+    "model_inconclusive": "The model signal was weak or changed between the original and mirrored views. MEDUSA cannot draw a conclusion from this scan.",
 }
 LABELS = {"profile_assessment": PROFILE_LABELS, "conversation_patterns": CONVERSATION_LABELS,
           "image_screening": IMAGE_LABELS}

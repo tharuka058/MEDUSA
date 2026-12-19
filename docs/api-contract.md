@@ -249,7 +249,7 @@ The opt-in is an active account-level consent receipt (`scope=ai_text_analysis`,
 
 Disabling metadata sync sets the selected cases to `device_only` and revokes the matching metadata sync receipts in one transaction. Disabling a single case revokes only that case's receipts. Disabling all cases also revokes account-wide receipts. Existing synced references stay until removed from the vault or the case is deleted. A case the caller does not own returns 404. Turning sync on reuses the existing consent and case endpoints.
 
-The offline public library is a device-only Cache Storage entry, `medusa-public-reference-v1`, and has no server state. There are no integrations that contact platforms, police or emergency services.
+The offline public library is device-only Cache Storage (`medusa-public-library-v2`, keys `/public-library/{en,si,ta}.json`) and has no server state. There are no integrations that contact platforms, police or emergency services.
 
 ### 2.10 Reports & Dossier Preparation (`/cases/{case_id}/reports`)
 | Method | Endpoint | Auth | Purpose |
@@ -280,8 +280,15 @@ All private endpoints use the authenticated owner and existing PostgreSQL RLS. C
 | POST /reports/{report_id}/export | Also accepts manifest_sha256 for the exact browser-generated JSON manifest. Requires review of the current snapshot. The manifest and exported file are never sent. |
 | GET, PATCH /recovery | Read or replace checklist, next_step and optional timezone-aware reminder_at. |
 | GET, POST /api/v1/trusted-contacts | List or create an owner contact with alias, optional v1 encrypted channel and share_scope.case_summary. |
-| PATCH, DELETE /api/v1/trusted-contacts/{contact_id} | Replace or remove a contact. No external verification or sending is performed. |
-| GET /api/v1/resources | Public curated registry. Optional kind filter is support, reporting, law or platform. Each entry has source, URL, jurisdiction, verification status and date, explanation and limitations. |
+| PATCH, DELETE /api/v1/trusted-contacts/{contact_id} | Replace or remove a contact. MEDUSA sends nothing to the contact. Changing the encrypted channel resets `verification_status` to `pending`. `verification_status` cannot be set directly. |
+| POST /api/v1/trusted-contacts/{contact_id}/verification | Phase 10. Starts a mutual check for an owned contact and replaces any open check for it. Returns 201 with the view below plus `invite_code` (`XXXXX-XXXXX`, 10 characters from an alphabet without look-alike characters). The code is returned only in this response, is stored only as SHA-256, works once and expires after 15 minutes. |
+| GET /api/v1/trusted-contacts/{contact_id}/verification | Returns `state` (`none`, `waiting_for_join`, `compare`, `waiting_for_other`), `role` (`initiator` or `responder`), `expires_at`, `comparison_code` (six digits shown as `123 456`, only in `compare`) and `verification_status`. |
+| DELETE /api/v1/trusted-contacts/{contact_id}/verification | Cancels the caller's open check for that contact. 204. |
+| POST /api/v1/trusted-contacts/{contact_id}/verification/join | Body `{code}`. Case, spaces and dashes are ignored. Links the caller's own contact to the other person's open check. 400 `VERIFICATION_CODE_INVALID` for unknown, used, expired or own codes, with no difference between them. 429 `RATE_LIMITED` after 10 rejected codes per account per hour. |
+| POST /api/v1/trusted-contacts/{contact_id}/verification/confirm | Body `{matches}`. Returns `{result}`: `waiting`, `verified` or `mismatch`. When both people confirm a match, both contacts become `mutually_verified`. A mismatch sets both to `pending`. Either way the check is deleted. 409 `VERIFICATION_NOT_READY` when there is nothing to confirm. |
+| POST /api/v1/trusted-contacts/{contact_id}/verification/reset | Sets the caller's own contact back to `pending`. The other person's record is not changed. |
+| GET /api/v1/resources | Public curated registry. Optional kind filter is support, reporting, law or platform. Optional `language` is `en` (default), `si` or `ta`. Each entry has source, URL, jurisdiction, verification status and date, explanation, limitations, `language` and `translation_status` (`source` or `pending_native_review`). Translation changes only name, explanation, limitations and jurisdiction. Sources, URLs and check dates are the same in every language. |
+| GET /api/v1/public-library?language=en\|si\|ta | Phase 10.6. Public, unauthenticated pack for the opt-in offline library. Returns `format` (`medusa-public-library/1`), `language`, `version` (16 hex characters derived from the text, so it changes only when the text does), `academy_version`, `content_updated` (date the library text last changed), `directory_verified`, `translation_status`, `lessons` (public fields and questions without answers) and `resources` (as above). Sent `no-store` like every API response. Other methods return 405 and other languages return 400. |
 
 Reports accept 1–50 incidents and up to 50 unique synced evidence references from the same case. Missing or foreign selections are rejected. Deleted or changed data in a previously generated snapshot returns 409 during review or export. The export timestamp records the browser's manifest receipt, independently of whether the user saves a PDF in the print dialog. It does not represent external submission. The hash is over the manifest rather than the resulting PDF bytes.
 
@@ -320,7 +327,17 @@ Exposure URLs accept HTTP and HTTPS. Login credentials and common credential que
 
 ## Phase 8 public downloads and offline draft synchronization
 
-- GET /api/v1/academy/public-lessons?language=en exposes only public reading material and answer-free questions. Quiz scoring remains authenticated. The public offline library also downloads the existing GET /api/v1/resources directory. The frontend stores selected public fields only.
+- GET /api/v1/academy/public-lessons?language=en exposes only public reading material and answer-free questions. Quiz scoring remains authenticated. Since Phase 10.6 the offline library downloads GET /api/v1/public-library for all three languages instead. The frontend validates and stores selected public fields only.
 - GET /api/v1/cases/{case_id}/recovery-draft returns baseline and plan using the current authenticated case owner.
 - PATCH /api/v1/cases/{case_id}/recovery-draft accepts baseline, checklist and next_step. It applies the change under a case row lock and leaves reminder_at unchanged. An already-applied change returns the current snapshot without reapplying it. An outdated baseline with different content returns 409 RECOVERY_CONFLICT.
 - Every other private API keeps its existing authentication and connectivity requirements. There is no background sync queue or automatic original-evidence upload.
+
+## Platform companion
+
+The authenticated companion endpoints explain platform usage without accessing case, incident or evidence records. They inherit the API's no-store response headers. Chat content is not persisted by MEDUSA.
+
+- `GET /api/v1/companion/status`: returns whether optional external AI is configured, the disclosed provider/model and whether history is stored (`false`). Guide mode is available without an external key.
+- `POST /api/v1/companion/preview`: accepts `message` (1-1,000 characters, nonblank), `history` (up to six `user`/`assistant` turns of up to 2,000 characters), `page` (up to 100 characters) and `language` (`en`, `si`, `ta`). Returns minimized text, a known page path, provider/model and a five-minute signed preview token. No provider call occurs at preview time. Unknown paths and case query parameters are omitted.
+- `POST /api/v1/companion/chat`: accepts the same fields plus `mode` (`guide` or `ai`). Guide mode returns curated instructions and allowlisted navigation. AI mode additionally requires `approved: true` and `preview_token`, bound to the minimized payload, current user/session and configured model. Invalid or changed approval returns 403; disabled provider configuration returns 503. The provider receives the approved payload and static platform instructions, without tool access. Failed inference or invalid output returns a labeled guide fallback.
+
+Each session is limited to 24 preview/chat requests per minute per server process. AI calls have an 18-second overall deadline, at most two concurrent provider calls and bounded response sizes. No automatic action follows an answer. The UI requires approval before each AI send, clears transient chat on close, clear, tab hiding, evidence lock or sign-out, and never caches chat in the service worker. Canceling a browser request cannot retract a provider request already sent. Guide instructions are currently English; requested AI answer language does not constitute reviewed localization.

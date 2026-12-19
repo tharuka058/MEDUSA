@@ -1,4 +1,4 @@
-"""Export all 17 SQLAlchemy 2.0 models for Alembic metadata discovery."""
+"""Export all SQLAlchemy 2.0 models for Alembic metadata discovery."""
 
 from app.models.base import Base
 from app.models.case import (
@@ -13,6 +13,7 @@ from app.models.governance import (
     AIAnalysisRun,
     AuditEvent,
     ConsentReceipt,
+    ContactVerification,
     EducationalResource,
     Notification,
     Report,
@@ -37,6 +38,7 @@ __all__ = [
     "AIAnalysisRun",
     "Report",
     "TrustedContact",
+    "ContactVerification",
     "Notification",
     "AuditEvent",
     "EducationalResource",

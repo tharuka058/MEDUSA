@@ -1,0 +1,81 @@
+# MEDUSA production edge: HTTPS, security headers, static PWA files and the API proxy.
+# MEDUSA_DOMAIN is the public host name. Caddy obtains and renews its certificate automatically
+# (set MEDUSA_TLS to "internal" for a local test certificate). No access log is written: request
+# lines and client addresses of a safety app are sensitive.
+
+{
+	admin off
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$MEDUSA_DOMAIN} {
+	# MEDUSA_TLS is the ACME contact email for a public certificate, or "internal" for a test one.
+	tls {$MEDUSA_TLS}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; upgrade-insecure-requests"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		-Server
+		-Via
+	}
+
+	# Reject oversized bodies at the edge; the API enforces its own tighter per-route limits.
+	request_body {
+		max_size 6MB
+	}
+
+	handle /api/* {
+		reverse_proxy backend:8000 {
+			# Replace, never append to, any forwarding header the client sent.
+			header_up X-Forwarded-For {remote_host}
+			header_up -X-Real-IP
+			header_up -Forwarded
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	handle {
+		root * /srv/medusa
+		# The service worker and the app shell must be revalidated so updates reach users.
+		@revalidate path /sw.js /index.html /manifest.webmanifest /offline-exit.html
+		header @revalidate Cache-Control "no-cache"
+		@hashed path /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		@ocr path /ocr/*
+		header @ocr Cache-Control "public, max-age=2592000"
+
+		# Client-side routes fall back to the app shell. Files with an extension, the API and
+		# the OCR data never do, so a missing file is a 404 rather than HTML.
+		@spa {
+			not path /api/* /assets/* /ocr/* /icons/* /licenses/*
+			not path_regexp \.[A-Za-z0-9]+$
+		}
+		rewrite @spa /index.html
+		file_server
+	}
+}
+
+# Plain HTTP only redirects to HTTPS (Caddy adds this automatically for {$MEDUSA_DOMAIN}).
+
+# Container health check only: bound to loopback inside the container, never published.
+http://127.0.0.1:8079 {
+	bind 127.0.0.1
+	handle /api/v1/health {
+		reverse_proxy backend:8000 {
+			header_up Host localhost
+		}
+	}
+	respond 404
+}

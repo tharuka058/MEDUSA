@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { api } from "../auth/session";
 import { enableSync, getChoices } from "../vault/evidence";
-import { libraryLanguages, removePack, savedPacks, type LibraryLanguage } from "../offline/library";
+import { libraryLanguages, removePack, savedPacks, shortDate, type LibraryLanguage, type SavedPack } from "../offline/library";
 
 type ExternalStatus = {
   available: boolean; provider: string | null; model: string | null; enabled: boolean;
@@ -36,7 +36,7 @@ function date(value: string | null | undefined) {
 export function Integrations() {
   const [status, setStatus] = useState<Status | null>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const [packs, setPacks] = useState<Partial<Record<LibraryLanguage, string>>>({});
+  const [packs, setPacks] = useState<Partial<Record<LibraryLanguage, SavedPack>>>({});
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -220,7 +220,11 @@ export function Integrations() {
         <ul className="integration-cases">{libraryLanguages.map((language) => <li key={language}>
           <div>
             <strong>{LANGUAGE_NAMES[language]}</strong>
-            <small>{language in packs ? <><span>Saved on this device</span> {date(packs[language])}</> : <span>Not saved</span>}</small>
+            {packs[language]
+              ? <><small><span>Saved on this device</span> <span data-user-content>{shortDate(packs[language]!.saved_at)}</span></small>
+                <small><span>Content last updated</span> <span data-user-content>{shortDate(packs[language]!.content_updated)}</span></small>
+                {language !== "en" && <small className="review-badge">Pending native-speaker review</small>}</>
+              : <small><span>Not saved</span></small>}
           </div>
           {language in packs && <button className="soft-button" disabled={busy} onClick={() => ask({ kind: "library-remove", language })}>Remove from this device</button>}
           {confirm?.kind === "library-remove" && confirm.language === language &&

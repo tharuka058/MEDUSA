@@ -1,36 +1,51 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { CheckInReminders, VerificationBadge, VerificationPanel, type VerificationStatus } from "./ContactVerification";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
 import { derivePasswordKey } from "../vault/crypto";
 import { download } from "../vault/files";
 import recoveryArtwork from "../../assets/medusa-recovery-support.webp";
+import { readPack, shortDate, unreachable, type LibraryLanguage, type LibraryPack } from "../offline/library";
+import { ReviewNotice, SavedCopyNotice } from "../offline/LibraryPanel";
 
 const send = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 
 type Resource = { slug: string; kind: string; name: string; source: string; url: string; jurisdiction: string;
   last_verified: string; status: string; explanation: string; limitations: string };
 
-export function ResourcesWorkspace() {
+export function ResourcesWorkspace({ language = "en" }: { language?: LibraryLanguage }) {
   const [kind, setKind] = useState("");
   const [resources, setResources] = useState<Resource[] | null>(null);
+  const [saved, setSaved] = useState<LibraryPack | null>(null);
   const [error, setError] = useState(false);
   useEffect(() => {
     const request = new AbortController();
-    api<{ items: Resource[] }>("/resources", { signal: request.signal }).then(({ items }) => setResources(items))
-      .catch(() => { if (!request.signal.aborted) setError(true); });
+    setResources(null); setSaved(null); setError(false);
+    api<{ items: Resource[] }>(`/resources?language=${language}`, { signal: request.signal }).then(({ items }) => setResources(items))
+      .catch(async (failure) => {
+        if (request.signal.aborted) return;
+        const pack = unreachable(failure) ? await readPack(language).catch(() => null) : null;
+        if (request.signal.aborted) return;
+        if (pack) { setSaved(pack); setResources(pack.resources); } else setError(true);
+      });
     return () => request.abort();
-  }, []);
+  }, [language]);
   return <div className="page reporting-workspace"><header><h1>Legal and reporting resources</h1>
     <p>General information for Sri Lanka and official platform reporting options. A qualified local adviser can help with your circumstances.</p></header>
+    <ReviewNotice language={language} />
+    {saved && <SavedCopyNotice pack={saved} />}
     <label>Resource type<select value={kind} onChange={(event) => setKind(event.target.value)}>
       <option value="">All resources</option><option value="support">Support</option><option value="reporting">Reporting</option>
       <option value="law">Legal information</option><option value="platform">Platform guidance</option></select></label>
     {error ? <p role="alert">Resources could not be loaded. Reload to try again.</p> : !resources && <p role="status">Loading resources…</p>}
-    <div className="recovery-grid">{resources?.filter((resource) => !kind || resource.kind === kind).map((resource) =>
+    <div className="recovery-grid" lang={language}>{resources?.filter((resource) => !kind || resource.kind === kind).map((resource) =>
       <article className="panel phase-panel" key={resource.slug}><h2>{resource.name}</h2><p>{resource.explanation}</p>
-        <p>{resource.limitations}</p><small>{resource.jurisdiction} · {resource.status === "verified" ? `Verified ${resource.last_verified}` : "Unverified"}</small>
-        <a href={resource.url} target="_blank" rel="noreferrer">{resource.source} (opens in a new tab)</a></article>)}</div>
+        <p>{resource.limitations}</p>
+        <small><span data-user-content>{resource.jurisdiction}</span> · {resource.status === "verified"
+          ? <><span>Checked</span> <span data-user-content>{shortDate(resource.last_verified)}</span></> : <span>Unverified</span>}</small>
+        <a href={resource.url} target="_blank" rel="noreferrer"><span data-user-content>{resource.source}</span> <span>(opens in a new tab)</span></a></article>)}</div>
+    <p><Link to="/offline">Save these resources for offline reading</Link></p>
   </div>;
 }
 
@@ -122,7 +137,10 @@ export function RecoveryWorkspace() {
   </div>;
 }
 
-type Contact = { id: string; alias: string; contact_channel_ciphertext: string; share_scope: { case_summary?: boolean } };
+type Contact = {
+  id: string; alias: string; contact_channel_ciphertext: string; share_scope: { case_summary?: boolean };
+  verification_status: VerificationStatus;
+};
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const from64 = (value: string) => Uint8Array.from(atob(value), (char) => char.charCodeAt(0));
 const channelContext = new TextEncoder().encode("medusa/trusted-contact/channel/v1");
@@ -167,6 +185,14 @@ export function TrustedCircle() {
       .catch(() => { if (!request.signal.aborted) setError("Trusted Circle could not be loaded."); });
     return () => request.abort();
   }, []);
+  const selectedId = selected?.id;
+  const markStatus = useCallback((verification_status: VerificationStatus) => {
+    if (!selectedId) return;
+    const update = (contact: Contact) => contact.id === selectedId && contact.verification_status !== verification_status
+      ? { ...contact, verification_status } : contact;
+    setContacts((current) => current?.map(update) ?? current);
+    setSelected((current) => current && update(current));
+  }, [selectedId]);
   function edit(contact: Contact | null) {
     setSelected(contact); setAlias(contact?.alias ?? ""); setScope(!!contact?.share_scope.case_summary);
     setCaseId(""); setMessage(""); setConfirmed(false); setChannel("");
@@ -220,7 +246,8 @@ export function TrustedCircle() {
         <button className="soft-button" disabled={busy || !contacts} onClick={() => edit(null)}>New contact</button>
         {!contacts && !error && <p role="status">Loading contacts…</p>}{contacts?.length === 0 && <p>No trusted contacts yet.</p>}
         <ul className="phase-list">{contacts?.map((contact) => <li key={contact.id}><button className="soft-button"
-          disabled={busy} aria-pressed={selected?.id === contact.id} onClick={() => edit(contact)}>{contact.alias}</button></li>)}</ul>
+          disabled={busy} aria-pressed={selected?.id === contact.id} onClick={() => edit(contact)}>
+          <span data-user-content>{contact.alias}</span></button> <VerificationBadge status={contact.verification_status} /></li>)}</ul>
       </section>
       <section className="panel phase-panel"><h2>{selected ? "Edit trusted contact" : "Add trusted contact"}</h2>
         <form className="phase-form" key={selected?.id ?? "new"} onSubmit={save}>
@@ -241,6 +268,7 @@ export function TrustedCircle() {
         {selected && <button className="soft-button" disabled={busy} onClick={remove}>Remove contact</button>}
       </section>
     </div>
+    {selected && <VerificationPanel contactId={selected.id} status={selected.verification_status} onStatus={markStatus} />}
     {selected && <section className="panel phase-panel"><h2>Prepare a support message</h2>
       <p>The generated message omits contact details, location, case titles, incidents, and evidence. Review any edits you make before sharing.</p>
       {selected.share_scope.case_summary && <label>Optional case for limited summary<select value={caseId}
@@ -256,6 +284,7 @@ export function TrustedCircle() {
         <button className="soft-button" disabled={!confirmed} onClick={() => download(new Blob([message], { type: "text/plain" }),
           "medusa-support-message.txt")}>Download message</button></>}
     </section>}
+    <CheckInReminders />
     {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
   </div>;
 }
