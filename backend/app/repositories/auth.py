@@ -29,6 +29,20 @@ async def rotate(db: AsyncSession, old_digest: str, new_digest: str):
     return result.one_or_none()
 
 
+async def issue_reset(db: AsyncSession, email: str, digest: str, ttl_minutes: int, hourly_limit: int) -> bool:
+    return bool(await db.scalar(
+        text("SELECT public.medusa_password_reset_issue(:email, :digest, :ttl, :cap)"),
+        {"email": email, "digest": digest, "ttl": ttl_minutes, "cap": hourly_limit},
+    ))
+
+
+async def consume_reset(db: AsyncSession, digest: str, password_hash: str) -> UUID | None:
+    return await db.scalar(
+        text("SELECT public.medusa_password_reset_consume(:digest, :hash)"),
+        {"digest": digest, "hash": password_hash},
+    )
+
+
 def active_sessions(user_id: UUID, now: datetime):
     return select(AuthSession).where(
         AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None), AuthSession.expires_at > now,

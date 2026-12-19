@@ -12,7 +12,7 @@ from app.core.errors import ApiError
 from app.core.security import access_seconds, hash_password, issue_access_token, refresh_digest, verify_password
 from app.models import AuthSession, UserPreference, UserProfile
 from app.repositories import auth as repo
-from app.schemas.phase_one import Login, Register
+from app.schemas.phase_one import Login, PasswordResetConfirm, PasswordResetRequest, Register
 
 settings = get_settings()
 
@@ -72,6 +72,26 @@ async def login(db: AsyncSession, data: Login):
             raise ApiError.unauthorized()
         await set_rls_user_context(db, account.id)
         return await new_session(db, account.id, data.device_label)
+
+
+async def request_password_reset(db: AsyncSession, data: PasswordResetRequest) -> str | None:
+    """Return a raw token only when the database issued one. Callers must not reveal the difference."""
+    token = token_urlsafe(32)
+    async with db.begin():
+        issued = await repo.issue_reset(
+            db, data.email, refresh_digest(token),
+            settings.password_reset_ttl_minutes, settings.password_reset_hourly_limit,
+        )
+    return token if issued else None
+
+
+async def confirm_password_reset(db: AsyncSession, data: PasswordResetConfirm) -> None:
+    # Hash before the lookup so valid and invalid tokens take similar time.
+    digest = await hash_password(data.password)
+    async with db.begin():
+        user_id = await repo.consume_reset(db, refresh_digest(data.token), digest)
+    if user_id is None:
+        raise ApiError(400, "RESET_LINK_INVALID", "This reset link is invalid, already used or expired. Request a new one.")
 
 
 async def refresh(db: AsyncSession, old_token: str):

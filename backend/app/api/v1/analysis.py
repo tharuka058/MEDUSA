@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import Field, model_validator
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import aliased
 
 from medusa_ai.providers import OpenAIClassifier
 from medusa_ai.rules import EXPLANATIONS, RULE_VERSION
@@ -93,7 +94,8 @@ async def load_run(db, owner, case_id, run_id, lock=False):
 async def active_consent(db, owner, case_id, data, *, lock=False):
     scope = or_(ConsentReceipt.case_id == case_id, ConsentReceipt.case_id.is_(None))
     if data.provider == "openai":
-        scope = ConsentReceipt.case_id == case_id
+        # External dispatch also needs the account-level opt-in, re-checked at every consent check.
+        scope = (ConsentReceipt.case_id == case_id) & opt_in(owner).exists()
     query = select(ConsentReceipt.id).where(
         ConsentReceipt.id == data.consent_receipt_id, ConsentReceipt.user_id == owner,
         scope, ConsentReceipt.scope == "ai_text_analysis", ConsentReceipt.provider_disclosed == data.provider,
@@ -104,10 +106,35 @@ async def active_consent(db, owner, case_id, data, *, lock=False):
     return bool(await db.scalar(query))
 
 
+EXTERNAL_POLICY = "external-ai-v1"
+
+
+def opt_in(owner):
+    """The account-level opt-in is an active, case-less OpenAI receipt under the integration policy."""
+    receipt = aliased(ConsentReceipt)
+    return select(receipt.id).where(
+        receipt.user_id == owner, receipt.case_id.is_(None), receipt.scope == "ai_text_analysis",
+        receipt.provider_disclosed == "openai", receipt.policy_version == EXTERNAL_POLICY,
+        receipt.granted.is_(True), receipt.revoked_at.is_(None), receipt.granted_at <= now(),
+    )
+
+
+async def external_opted_in(db, owner) -> bool:
+    return bool(await db.scalar(select(opt_in(owner).exists())))
+
+
+def opt_in_required():
+    return ApiError(403, "EXTERNAL_AI_DISABLED",
+                    "External analysis is turned off for your account. Turn it on in Integrations, or use local rules.")
+
+
 @router.get("/analysis/providers")
-async def analysis_providers(_actor: Current):
+async def analysis_providers(db: Db, actor: Current):
     external = provider()
-    return {"external": {"name": external.name, "model": external.version} if external else None}
+    return {
+        "external": {"name": external.name, "model": external.version} if external else None,
+        "external_enabled": await external_opted_in(db, actor.user_id),
+    }
 
 
 @router.post(base + "/preview")
@@ -116,6 +143,8 @@ async def preview(case_id: UUID, data: Excerpt, db: Db, actor: Current):
     external = provider()
     if external is None:
         raise ApiError(503, "AI_PROVIDER_UNAVAILABLE", "External analysis is unavailable. Local rules are available.")
+    if not await external_opted_in(db, actor.user_id):
+        raise opt_in_required()
     excerpt = minimize(data.approved_excerpt)
     return {"provider": external.name, "model": external.version,
             "purpose": "Classify possible harassment cues in the reviewed text",
@@ -139,6 +168,8 @@ async def start_run(case_id: UUID, data: RunRequest, db: Db, actor: Current):
     if data.provider == "openai":
         if external is None:
             raise ApiError(503, "AI_PROVIDER_UNAVAILABLE", "External analysis is unavailable. Local rules are available.")
+        if not await external_opted_in(db, owner):
+            raise opt_in_required()
         if data.preview_digest != fingerprint(minimize(data.approved_excerpt)):
             raise ApiError(400, "VALIDATION_ERROR", "Preview and approve the exact minimized excerpt before sending.")
     if slots.locked():

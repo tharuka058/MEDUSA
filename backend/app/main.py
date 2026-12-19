@@ -15,6 +15,7 @@ from app.api.v1.advanced import router as advanced_router
 from app.api.v1.attack_chain import router as attack_chain_router
 from app.api.v1.core import router as core_router
 from app.api.v1.evidence import router as evidence_router
+from app.api.v1.integrations import router as integrations_router
 from app.api.v1.reporting import router as reporting_router
 from app.api.v1.prevention import router as prevention_router
 from app.core.config import get_settings
@@ -22,7 +23,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.errors import ApiError, error_response, install_error_handlers
 from app.core.request_limits import RequestLimits
 
-SCHEMA_REVISION = "0009_prevention"
+SCHEMA_REVISION = "0010_password_reset"
 settings = get_settings()
 development = settings.app_env == "development"
 allowed_hosts = {"localhost", "127.0.0.1", "::1", "backend", "testserver"} | {
@@ -45,6 +46,7 @@ app.include_router(advanced_router, prefix="/api/v1")
 app.include_router(attack_chain_router, prefix="/api/v1")
 app.include_router(reporting_router, prefix="/api/v1")
 app.include_router(prevention_router, prefix="/api/v1")
+app.include_router(integrations_router, prefix="/api/v1")
 app.add_middleware(RequestLimits)
 
 

@@ -54,6 +54,18 @@ services:
       JWT_AUDIENCE: ${JWT_AUDIENCE:-medusa-web}
       ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
       REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-console}
+      MAIL_PRODUCT_NAME: ${MAIL_PRODUCT_NAME:-MEDUSA}
+      MAIL_OUTBOX_DIR: /home/appuser/mail-outbox
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_SECURITY: ${SMTP_SECURITY:-starttls}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
+      PASSWORD_RESET_TTL_MINUTES: ${PASSWORD_RESET_TTL_MINUTES:-30}
+      PASSWORD_RESET_HOURLY_LIMIT: ${PASSWORD_RESET_HOURLY_LIMIT:-3}
       MEDUSA_DB_HOST: postgres
       MEDUSA_DB_NAME: ${POSTGRES_DB:-medusa}
       MEDUSA_DB_USER: medusa_app
@@ -62,6 +74,8 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./.model-cache:/models:ro
+      # Used only when MAIL_PROVIDER=file (development and browser tests).
+      - medusa_mail_outbox:/home/appuser/mail-outbox
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -96,3 +110,4 @@ services:
 volumes:
   medusa_pg_data:
   medusa_frontend_node_modules:
+  medusa_mail_outbox:

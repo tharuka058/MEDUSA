@@ -1,6 +1,7 @@
-import { phaseEight } from "./translations";
+import { phaseEight, phaseTen } from "./translations";
 
 export const translations: Record<string, [string, string]> = {
+  ...phaseTen,
   ...phaseEight,
   "Home": ["මුල් පිටුව", "முகப்பு"],
   "Dashboard": ["උපකරණ පුවරුව", "கட்டுப்பாட்டுப் பலகை"],

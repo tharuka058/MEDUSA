@@ -3,6 +3,7 @@
 from functools import lru_cache
 from pathlib import Path
 from secrets import token_urlsafe
+from typing import Literal
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
@@ -34,6 +35,21 @@ class Settings(BaseSettings):
     ai_openai_model: str = Field(default="", max_length=64, pattern=r"^[A-Za-z0-9._:-]*$")
     openai_api_key: SecretStr = SecretStr("")
 
+    # Account email (password reset). Console prints messages and is for development only.
+    mail_provider: Literal["console", "smtp", "file", "disabled"] = "console"
+    mail_outbox_dir: str = "/tmp/medusa-mail-outbox"
+    mail_product_name: str = Field(default="MEDUSA", min_length=1, max_length=40)
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_from: str = ""
+    smtp_security: Literal["starttls", "ssl"] = "starttls"
+    smtp_timeout_seconds: int = Field(default=10, ge=1, le=60)
+    public_app_url: str = ""
+    password_reset_ttl_minutes: int = Field(default=30, ge=5, le=60)
+    password_reset_hourly_limit: int = Field(default=3, ge=1, le=10)
+
     database_url: str = "postgresql+psycopg://medusa_app@127.0.0.1:55432/medusa"
     migrator_database_url: str = "postgresql+psycopg://medusa_migrator@127.0.0.1:55432/medusa"
     medusa_db_host: str | None = None
@@ -50,6 +66,11 @@ class Settings(BaseSettings):
         return self.app_env != "development" or all(
             urlsplit(origin).scheme == "https" for origin in self.allowed_origins
         )
+
+    @property
+    def app_url(self) -> str:
+        """Origin used to build links in account email; defaults to the first allowed origin."""
+        return (self.public_app_url or self.allowed_origins[0]).rstrip("/")
 
     @property
     def signing_key(self) -> str:
@@ -74,6 +95,17 @@ class Settings(BaseSettings):
                 self.app_env != "development" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
             ):
                 raise ValueError("Plain HTTP is restricted to loopback development origins")
+        if self.mail_provider in {"console", "file"} and self.app_env != "development":
+            raise ValueError("The console and file mail providers are restricted to development; configure SMTP or disable mail")
+        if self.mail_provider == "smtp" and not (self.smtp_host and self.smtp_from):
+            raise ValueError("Set SMTP_HOST and SMTP_FROM for the SMTP mail provider")
+        if self.public_app_url:
+            link = urlsplit(self.public_app_url)
+            if (link.scheme not in {"http", "https"} or not link.hostname or link.username or link.password
+                    or link.path not in {"", "/"} or link.query or link.fragment):
+                raise ValueError("PUBLIC_APP_URL must be an absolute origin")
+            if link.scheme != "https" and self.app_env != "development":
+                raise ValueError("PUBLIC_APP_URL must use HTTPS outside development")
         if self.jwt_algorithm == "HS256" and self.app_env == "development":
             if len(self.jwt_secret_key) < 32 or self.jwt_secret_key.startswith("replace-with-"):
                 self.jwt_secret_key = token_urlsafe(48)

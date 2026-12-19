@@ -5,13 +5,12 @@ import { Firewall } from "../prevention/Prevention";
 import { QuickExit } from "../vault/PrivacyControls";
 import { lockEvidenceViews } from "../vault/privacy";
 import { useOnline } from "./network";
+import { packCache, packUrl } from "./library";
 
 type Language = "en" | "si" | "ta";
 type PublicLesson = { slug: string; title: string; objective: string; content: string; scenario: string };
 type Resource = { slug: string; name: string; explanation: string; source: string; url: string; limitations: string; last_verified: string };
 type Pack = { lessons: PublicLesson[]; resources: Resource[]; downloaded: string };
-const packCache = "medusa-public-reference-v1";
-const packUrl = (language: Language) => `/public-reference/${language}.json`;
 
 function pick<T>(input: unknown, keys: string[]): T[] {
   if (!Array.isArray(input) || input.length > 100) throw new Error("Public resource format unavailable.");

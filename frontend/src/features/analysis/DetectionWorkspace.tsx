@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
 
@@ -45,6 +46,7 @@ export function DetectionWorkspace({
   const [language, setLanguage] = useState("auto");
   const [mode, setMode] = useState<"local_rules" | "openai">("local_rules");
   const [externalAvailable, setExternalAvailable] = useState(false);
+  const [externalConfigured, setExternalConfigured] = useState(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [run, setRun] = useState<Run | null>(null);
   const [recent, setRecent] = useState<Run[]>([]);
@@ -64,8 +66,12 @@ export function DetectionWorkspace({
         setCaseId((id) => options.some((item) => item.id === id) ? id : options[0]?.id ?? "");
       }
     }).catch(() => { if (!current.signal.aborted) setError("Cases could not be loaded."); });
-    api<{ external: unknown }>("/analysis/providers", { signal: current.signal })
-      .then((status) => { if (!current.signal.aborted) setExternalAvailable(Boolean(status.external)); })
+    api<{ external: unknown; external_enabled?: boolean }>("/analysis/providers", { signal: current.signal })
+      .then((status) => {
+        if (current.signal.aborted) return;
+        setExternalConfigured(Boolean(status.external));
+        setExternalAvailable(Boolean(status.external) && status.external_enabled === true);
+      })
       .catch(() => undefined);
     return () => { vaultSignal?.removeEventListener("abort", lock); current.abort(); controller.current = null; };
   }, [vaultSignal]);
@@ -177,7 +183,9 @@ export function DetectionWorkspace({
         setMode(event.target.value as typeof mode); setPreview(null);
       }}><option value="local_rules">Local rules</option>
         {externalAvailable && <option value="openai">External OpenAI</option>}</select></label>
-      {!externalAvailable && <p>External analysis is unavailable. Sinhala, Tamil, Romanized and mixed-language rules are experimental.</p>}
+      {!externalAvailable && (externalConfigured
+        ? <p>External analysis is turned off for your account. <Link to="/app/module/integrations">Manage it in Integrations</Link></p>
+        : <p>External analysis is unavailable. Sinhala, Tamil, Romanized and mixed-language rules are experimental.</p>)}
       <button className="button" disabled={busy || !caseId}>{mode === "local_rules" ? "Analyze with local rules" : "Preview external request"}</button>
     </form>
     {preview && <section className="phase-panel" aria-label="External analysis consent">

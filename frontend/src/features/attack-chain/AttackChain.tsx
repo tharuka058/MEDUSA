@@ -63,7 +63,12 @@ export function AttackChainWorkspace() {
     if (caseId) {
       setLoading(true);
       api<GraphData>(`${base}/graph`, { signal: controller.signal }).then((data) => {
-        if (!controller.signal.aborted) setGraph(data);
+        if (controller.signal.aborted) return;
+        setGraph(data);
+        const focus = params.get("incident");
+        if (focus && params.get("case") === caseId && data.incidents.some((row) => row.id === focus)) {
+          setSelected({ type: "incident", id: focus });
+        }
       }).catch((failure) => { if (!controller.signal.aborted) setError(failure.message); })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     }

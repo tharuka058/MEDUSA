@@ -142,6 +142,24 @@ async function logout() {
   });
 }
 
+export async function requestPasswordReset(email: string, language: string) {
+  if (!navigator.onLine) throw new ApiError(503, "This feature requires a connection to the MEDUSA server.");
+  return request<{ status: string; message: string }>("/auth/password-reset/request", {
+    method: "POST", body: JSON.stringify({ email, language }),
+  });
+}
+
+export async function confirmPasswordReset(token: string, password: string) {
+  if (!navigator.onLine) throw new ApiError(503, "This feature requires a connection to the MEDUSA server.");
+  await withCookieLock(async () => {
+    await request<void>("/auth/password-reset/confirm", { method: "POST", body: JSON.stringify({ token, password }) });
+    // Every session of the account was revoked by the server; drop this one in all tabs too.
+    generation++;
+    publish(null, "anonymous");
+    channel?.postMessage("signed-out");
+  });
+}
+
 const AuthContext = createContext<AuthState>(state);
 
 export function AuthProvider({ children }: { children: ReactNode }) {

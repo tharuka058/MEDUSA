@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
 import { setupVault, unlockVault, seal, sealDetails, unseal, sha256 } from "./crypto";
@@ -185,6 +186,8 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   const [uploadError, setUploadError] = useState("");
   const [source, setSource] = useState<"file" | "text">("file");
   const [addBusy, setAddBusy] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const incidentFocus = params.get("incident");
 
   function loadCases() {
     setCaseError(false);
@@ -198,6 +201,7 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   const item = items.find((row) => row.entry.id === selected);
   const query = search.trim().toLowerCase();
   const visible = items.filter(({ details }) => (!filter || details.category === filter) &&
+    (!incidentFocus || details.incidentId === incidentFocus) &&
     [details.title, details.description, details.filename].some((value) => value.toLowerCase().includes(query)));
 
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -284,6 +288,10 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
     <div className="phase-workspace vault-workspace">
       <section className="panel phase-panel">
         <h2>Saved on this device</h2>
+        {incidentFocus && <div className="vault-row" role="status">
+          <p>Showing evidence linked to the selected incident.</p>
+          <button className="soft-button" onClick={() => setParams((current) => { current.delete("incident"); return current; })}>Show all evidence</button>
+        </div>}
         {!visible.length && <p>{items.length ? "No evidence matches." : "No evidence has been added."}</p>}
         <ul className="phase-list">{visible.map(({ entry, details }) => <li key={entry.id}>
           <button className="soft-button" aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}>{details.title}</button>

@@ -81,10 +81,23 @@ Every `/cases/{case_id}/...`, `/evidence/...`, `/relationships/...`, `/ai-runs/.
 | `POST` | `/api/v1/auth/logout` | Bearer + Refresh Cookie | 20/min | Revoke active `auth_sessions` row and clear cookie |
 | `GET` | `/api/v1/auth/sessions` | Bearer | 30/min | List active sessions (`device_label`, `created_at`, `expires_at`) |
 | `DELETE` | `/api/v1/auth/sessions/{session_id}` | Bearer | 20/min | Revoke a specific session |
+| `POST` | `/api/v1/auth/password-reset/request` | Public + CSRF Header | 5/min/IP, 3/hour/account | Email a single-use reset link if the account exists; same 202 response either way |
+| `POST` | `/api/v1/auth/password-reset/confirm` | Public + CSRF Header | 10/min/IP | Set a new password with a reset token; revokes every session |
 
 Registration signs in the account on success. Login errors for an unknown user and an incorrect password use the same 401 response. Duplicate registration uses a generic 409 as specified here, which can still reveal registration status through the HTTP status.
 
-Registration, login, refresh, and logout require an exact allowed browser `Origin` and `X-MEDUSA-CSRF: 1`. The refresh cookie is host-only, `HttpOnly`, `SameSite=Lax`, scoped to `/api/v1/auth`, and marked `Secure` outside loopback HTTP development. Use same-site deployment origins. Access tokens are bound to an active session, and rotation invalidates the previous access token. Session revocation invalidates the refresh family. Password reset is unavailable until delivery is configured.
+Registration, login, refresh, and logout require an exact allowed browser `Origin` and `X-MEDUSA-CSRF: 1`. The refresh cookie is host-only, `HttpOnly`, `SameSite=Lax`, scoped to `/api/v1/auth`, and marked `Secure` outside loopback HTTP development. Use same-site deployment origins. Access tokens are bound to an active session, and rotation invalidates the previous access token. Session revocation invalidates the refresh family.
+
+**Password reset.** Both endpoints require the allowed `Origin` and `X-MEDUSA-CSRF: 1`.
+
+- **Request.** `request` takes `{"email", "language": "en"|"si"|"ta"}`. It always returns `202 {"status": "accepted", "message": "If an account uses that email, a link to choose a new password is on its way."}`, whether or not the account exists, and whether or not the per-account hourly cap of 3 was reached.
+- **Token.** The token is 256 bits from `secrets.token_urlsafe(32)` and is sent only in the email link `{PUBLIC_APP_URL}/reset-password#token=…`. It sits in the fragment, so it never reaches server logs or `Referer`. The page removes it from the address bar as soon as it is read. Only its SHA-256 digest is stored, in `password_reset_tokens`.
+- **Lifetime.** A token expires after `PASSWORD_RESET_TTL_MINUTES` (default 30). The database constraint caps this at 60. A newer request supersedes older unused tokens.
+- **Confirm.** `confirm` takes `{"token", "password"}`. The password follows the registration policy of 12–128 characters, not a common phrase. On success it returns 204, clears the refresh cookie, marks the token used and revokes every session of the account.
+- **Failure.** An unknown, used, superseded or expired token returns `400 RESET_LINK_INVALID`.
+- **Database access.** `medusa_app` can only `SELECT` its own token rows under RLS. Issuing and consuming happen in the SECURITY DEFINER functions `medusa_password_reset_issue` and `medusa_password_reset_consume` (migration `0010`), which also write `auth.password_reset_requested` and `auth.password_reset_completed` audit events.
+- **Delivery.** The email is sent after the response through the configured mail provider, so delivery time is not visible to the caller.
+- **Vault.** A password reset does not touch the Evidence Vault. Its passphrase never leaves the device.
 
 **`POST /api/v1/auth/register` Request & Response:**
 ```json
@@ -150,7 +163,7 @@ Account deletion takes `{"password":"…"}` as JSON and returns 204 on success.
 
 Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case and incident metadata on the server. The storage mode represents the evidence storage choice.
 
-### 2.6 Incidents (`/cases/{case_id}/incidents`)
+### 2.6 Incidents (`/cases/{case_id}/incidents` and `/incidents`)
 | Method | Endpoint | Auth | Purpose |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/cases/{case_id}/incidents` | Bearer (Owner) | Paginated incident timeline ordered by `occurred_at` |
@@ -161,6 +174,9 @@ Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case a
 | `POST` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Attach an `evidence_metadata` item to an incident (`incident_evidence_links`) |
 | `DELETE` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence/{evidence_id}` | Bearer (Owner) | Detach evidence metadata from an incident without deleting the item |
 | `GET` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence` | Bearer (Owner) | List linked evidence metadata |
+| `GET` | `/api/v1/incidents` | Bearer (Owner) | Cross-case Incident Log (see below) |
+
+`GET /api/v1/incidents` returns the caller's incidents across all of their cases in chronological order. The timeline time is `occurred_at`, or `created_at` when no date was recorded (`dated: false`). Optional filters: `case_id`, `incident_type`, `review_status` (`open`, `reviewed`, `included_in_report`), `occurred_from` and `occurred_to` (timezone-aware ISO 8601, inclusive, applied to the timeline time), and `order` (`newest` default, or `oldest`). Standard `limit`/`cursor` pagination applies. Each item adds `case_title`, `case_code`, `timeline_at`, `linked_evidence` (count of synced `incident_evidence_links`) and `relationships.{confirmed,suggested}` (active attack-chain edges touching the incident). The response also lists the caller's distinct `incident_types` for filter menus. A `case_id` the caller does not own returns 404, not an empty list. An inverted date range or an invalid filter returns 400 without echoing the value. Local vault links are never sent to the server, so the count only covers synced metadata.
 
 ### 2.7 Evidence Metadata (`/cases/{case_id}/evidence`)
 > **Strict Rule:** This API accepts **cryptographic hashes and encrypted vault metadata only** — never unencrypted raw evidence files.
@@ -205,7 +221,7 @@ Concern review accepts `status` and an optional `correction` for the corrected s
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/api/v1/analysis/providers` | Discover the optional configured provider |
+| GET | `/api/v1/analysis/providers` | Discover the optional configured provider and whether the account has opted in (`external_enabled`) |
 | GET | `/api/v1/cases/{case_id}/ai-runs` | List the owner's harassment analysis runs with pagination |
 | POST | `/api/v1/cases/{case_id}/ai-runs/preview` | Return the exact minimized text, provider, model, purpose and digest without sending externally |
 | POST | `/api/v1/cases/{case_id}/ai-runs` | Start bounded analysis for an approved excerpt |
@@ -213,11 +229,27 @@ Concern review accepts `status` and an optional `correction` for the corrected s
 | POST | `/api/v1/cases/{case_id}/ai-runs/{run_id}/cancel` | Cancel a pending or running result |
 | PATCH | `/api/v1/cases/{case_id}/ai-runs/{run_id}/review` | Save one accept, edit or reject decision per suggestion |
 
-All routes require bearer authentication. Case routes also require ownership. A run takes `approved_excerpt` (1 to 4,000 characters), `consent_receipt_id`, optional `incident_id`, `input_language` (auto, en, si, ta, singlish, tanglish, mixed, unknown), `workflow_name` (harassment_detection), and `provider` (local_rules by default, optional openai). External requests require the returned `preview_digest` and a matching, active, case-specific consent receipt. The server rechecks consent immediately before dispatch. An already transmitted request cannot be recalled by cancellation or revocation.
+All routes require bearer authentication. Case routes also require ownership. A run takes `approved_excerpt` (1 to 4,000 characters), `consent_receipt_id`, optional `incident_id`, `input_language` (auto, en, si, ta, singlish, tanglish, mixed, unknown), `workflow_name` (harassment_detection), and `provider` (local_rules by default, optional openai). External requests require the account-level opt-in (see Integrations), the returned `preview_digest` and a matching, active, case-specific consent receipt. Without the opt-in, preview and run return 403 `EXTERNAL_AI_DISABLED`. The server rechecks consent and the opt-in immediately before dispatch. An already transmitted request cannot be recalled by cancellation or revocation.
 
 POST runs synchronously within a bounded window and returns `run_id`, status, requested provider and version, findings with actual source, review state, and timestamps. Supporting excerpts appear in the immediate response only, after minimization. Stored findings preserve categories, explanations and offsets without storing the message or quoted spans. Use `{"decisions":[{"category":"threats","status":"edited","replacement_category":"coercion"}]}` for a correction. The optional classifier can fail safely back to local rules. No numerical threat scores are returned.
 
 Set `incident_id` to associate a reviewed run with an incident for graph analysis. Report drafting remains planned.
+
+### 2.9a Integrations (`/integrations`)
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/integrations` | Owner-scoped status of optional integrations |
+| PUT | `/api/v1/integrations/external-ai` | `{"enabled": true\|false}` — opt in to or out of external text analysis |
+| POST | `/api/v1/integrations/metadata-sync/disable` | `{"case_id": "…"}` for one case, or `{}` for every case |
+
+The status response has two parts. `external_ai` holds `available`, which is true when the server has a provider configured, plus `provider`, `model`, `enabled` and the active OpenAI consent receipts. `metadata_sync.cases` lists every owned case with `storage_mode`, `enabled`, `consent_granted_at` and `synced_references`. Case-specific and account-wide receipts both count, matching the evidence API.
+
+The opt-in is an active account-level consent receipt (`scope=ai_text_analysis`, `provider_disclosed=openai`, `case_id=null`, `policy_version=external-ai-v1`). It appears in `GET /consent` and can be withdrawn there. Turning it on returns 409 `INTEGRATION_UNAVAILABLE` when no provider is configured, and does not send anything. Turning it off revokes the opt-in and every OpenAI case consent in one transaction, which also fails any pending dispatch check. Local-rules and image consents are unaffected.
+
+Disabling metadata sync sets the selected cases to `device_only` and revokes the matching metadata sync receipts in one transaction. Disabling a single case revokes only that case's receipts. Disabling all cases also revokes account-wide receipts. Existing synced references stay until removed from the vault or the case is deleted. A case the caller does not own returns 404. Turning sync on reuses the existing consent and case endpoints.
+
+The offline public library is a device-only Cache Storage entry, `medusa-public-reference-v1`, and has no server state. There are no integrations that contact platforms, police or emergency services.
 
 ### 2.10 Reports & Dossier Preparation (`/cases/{case_id}/reports`)
 | Method | Endpoint | Auth | Purpose |

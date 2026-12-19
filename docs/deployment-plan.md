@@ -36,6 +36,23 @@ python -m pytest -p no:cacheprovider tests
 
 Run the database suite against a migrated, fictionally seeded MEDUSA development database. Run downgrade and re-upgrade checks against a disposable development database. The ownership migration backfills case IDs on existing evidence links and stops if existing references violate the new constraints. Resolve those records deliberately before retrying.
 
+## Account email (password reset)
+
+Password reset emails go through a provider selected by `MAIL_PROVIDER`:
+
+| Value | Use | Behaviour |
+| --- | --- | --- |
+| `console` | Development default | Prints the message, including the reset link, to the backend log. Nothing is sent. |
+| `file` | Browser tests | Writes each message as JSON to `MAIL_OUTBOX_DIR`. Compose mounts the `medusa_mail_outbox` volume there. |
+| `smtp` | Staging and production | Sends through `SMTP_HOST`/`SMTP_PORT` with `SMTP_SECURITY=starttls` (587) or `ssl` (465). It uses the system CA store and optional `SMTP_USERNAME`/`SMTP_PASSWORD`. `SMTP_FROM` is required. Plain unencrypted SMTP is not supported. |
+| `disabled` | Any | Sends nothing and logs a warning. Users still get the generic confirmation. |
+
+The settings refuse `console` and `file` unless `APP_ENV=development`, because they would expose reset links in logs or on disk. The default is `console`, so a non-development deployment does not start until `MAIL_PROVIDER` is set to `smtp` or `disabled`. This is deliberate. `PUBLIC_APP_URL` is the origin used in reset links and must be HTTPS outside development. It defaults to the first CORS origin. Delivery failures are logged as "Account email delivery failed", without the address, link or server reply. Messages use neutral wording because a shared inbox may be read by someone else. `PASSWORD_RESET_TTL_MINUTES` (5–60, default 30) and `PASSWORD_RESET_HOURLY_LIMIT` (1–10, default 3) tune the tokens. Keep SMTP credentials in the deployment secret store, never in Git.
+
+Migration `0010_password_reset` adds `password_reset_tokens` under FORCE RLS. The application role can only read its own rows. Two SECURITY DEFINER functions issue and consume tokens, as the `0004` sign-in functions already do. They run as the migration role and must see every row under FORCE RLS, so production must run migrations as a role with `BYPASSRLS` (the local Compose migrator is the PostgreSQL superuser). The application role must never have that attribute.
+
+To run the full password-reset browser test locally, start the backend with `MAIL_PROVIDER=file`. Mount the `medusa_medusa_mail_outbox` volume read-only into the Playwright container and set `MEDUSA_E2E_MAIL_DIR` to the mount point. Without it, the full-flow scenario is skipped. The outbox holds live reset links. Clear it with `docker volume rm medusa_medusa_mail_outbox` after testing.
+
 ## Planned CI and deployment
 
 GitHub Actions, production TLS and headers, backup retention, and deployment environments are future work. The planned release gate includes frontend build and type checking, a PostgreSQL migration round-trip, database and API security tests, offline browser tests, secret scanning, and AI evaluation. The Compose stack is for local development.

@@ -8,8 +8,7 @@ from threading import Lock
 from time import monotonic
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 
 from app.api.v1.dependencies import Current, Db, Page
 from app.core.config import get_settings
@@ -17,14 +16,19 @@ from app.core.errors import ApiError, error_response
 from app.core.security import protect_cookie_request, refresh_digest
 from app.repositories import auth as repo
 from app.repositories.core import page
-from app.schemas.phase_one import Login, Register
+from app.schemas.phase_one import Login, PasswordResetConfirm, PasswordResetRequest, Register
 from app.services import auth as service
+from app.services import mail
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 settings = get_settings()
+mailer: mail.MailProvider = mail.provider_from_settings(settings)
 COOKIE = "__Secure-medusa_refresh" if settings.secure_cookie else "medusa_refresh"
 COOKIE_PATH = "/api/v1/auth"
-limits = {"register": 5, "login": 10, "refresh": 20, "logout": 20, "sessions": 30, "revoke": 20}
+limits = {
+    "register": 5, "login": 10, "refresh": 20, "logout": 20, "sessions": 30, "revoke": 20,
+    "reset_request": 5, "reset_confirm": 10,
+}
 attempts: dict[tuple[str, str], deque[float]] = {}
 rate_lock = Lock()
 last_cleanup = 0.0
@@ -84,6 +88,33 @@ async def login(request: Request, response: Response, data: Login, db: Db):
     payload, token = await service.login(db, data)
     set_cookie(response, token)
     return payload
+
+
+RESET_ACCEPTED = {
+    "status": "accepted",
+    "message": "If an account uses that email, a link to choose a new password is on its way.",
+}
+
+
+@router.post("/password-reset/request", status_code=202, dependencies=[Depends(protect_cookie_request)])
+async def request_password_reset(request: Request, data: PasswordResetRequest, db: Db, background: BackgroundTasks):
+    limit(request, "reset_request")
+    token = await service.request_password_reset(db, data)
+    if token is not None:
+        # The fragment keeps the token out of server logs and Referer headers.
+        link = f"{settings.app_url}/reset-password#token={token}"
+        background.add_task(mailer.send, mail.reset_message(data.email, link, data.language, settings))
+    # Identical response either way, so it never reveals whether an account exists.
+    return RESET_ACCEPTED
+
+
+@router.post("/password-reset/confirm", status_code=204, dependencies=[Depends(protect_cookie_request)])
+async def confirm_password_reset(request: Request, data: PasswordResetConfirm, db: Db):
+    limit(request, "reset_confirm")
+    await service.confirm_password_reset(db, data)
+    response = Response(status_code=204)
+    clear_cookie(response)
+    return response
 
 
 @router.post("/refresh", dependencies=[Depends(protect_cookie_request)])

@@ -12,6 +12,7 @@ Language = Literal["en", "si", "ta"]
 StorageMode = Literal["device_only", "metadata_sync", "ciphertext_sync"]
 CaseStatus = Literal["active", "archived", "pending_deletion"]
 TimestampSource = Literal["user_reported", "device_clock", "platform_ui"]
+ReviewStatus = Literal["open", "reviewed", "included_in_report"]
 
 
 class Input(BaseModel):
@@ -24,6 +25,14 @@ class Login(Input):
     device_label: str | None = Field(default=None, max_length=120)
 
 
+def passphrase_policy(value: str) -> str:
+    normalized = value.casefold().strip()
+    common = {"password1234", "password12345", "123456789012", "qwertyuiop123", "letmein12345"}
+    if normalized in common or len(set(normalized)) < 4:
+        raise ValueError("Choose a less predictable passphrase")
+    return value
+
+
 class Register(Login):
     password: str = Field(min_length=12, max_length=128)
     display_alias: Alias
@@ -32,11 +41,22 @@ class Register(Login):
     @field_validator("password")
     @classmethod
     def reject_common_passphrases(cls, value: str) -> str:
-        normalized = value.casefold().strip()
-        common = {"password1234", "password12345", "123456789012", "qwertyuiop123", "letmein12345"}
-        if normalized in common or len(set(normalized)) < 4:
-            raise ValueError("Choose a less predictable passphrase")
-        return value
+        return passphrase_policy(value)
+
+
+class PasswordResetRequest(Input):
+    email: EmailStr = Field(max_length=254)
+    language: Language = "en"
+
+
+class PasswordResetConfirm(Input):
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{32,128}$")
+    password: str = Field(min_length=12, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def reject_common_passphrases(cls, value: str) -> str:
+        return passphrase_policy(value)
 
 
 class DeleteAccount(Input):
@@ -112,7 +132,7 @@ class IncidentPatch(Patch):
     user_notes_ciphertext: str | None = Field(default=None, max_length=8192)
     occurred_at: AwareDatetime | None = None
     timestamp_source: TimestampSource | None = None
-    review_status: Literal["open", "reviewed", "included_in_report"] | None = None
+    review_status: ReviewStatus | None = None
 
 
 class ConsentCreate(Input):

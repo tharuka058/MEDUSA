@@ -23,6 +23,10 @@ import {
 const AdvancedWorkspace = lazy(() => import("../features/advanced/AdvancedWorkspace").then((module) => ({ default: module.AdvancedWorkspace })));
 const ReportingWorkspace = lazy(() => import("../features/reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
 const OfflineWorkspace = lazy(() => import("../features/offline/OfflineWorkspace").then((module) => ({ default: module.OfflineWorkspace })));
+const Integrations = lazy(() => import("../features/integrations/Integrations").then((module) => ({ default: module.Integrations })));
+const IncidentLog = lazy(() => import("../features/incidents/IncidentLog").then((module) => ({ default: module.IncidentLog })));
+const ForgotPasswordPage = lazy(() => import("../features/auth/PasswordReset").then((module) => ({ default: module.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import("../features/auth/PasswordReset").then((module) => ({ default: module.ResetPasswordPage })));
 const Academy = lazy(() => import("../features/prevention/Academy").then((module) => ({ default: module.Academy })));
 
 const RecoveryWorkspace = lazy(() => import("../features/reporting/SupportWorkspaces").then((module) => ({ default: module.RecoveryWorkspace })));
@@ -361,6 +365,8 @@ function ModulePage() {
   if (slug === "account-monitor" || slug === "privacy-audit") return <PrivacyAudit />;
   if (slug === "learning-hub") return <Academy />;
   if (slug === "exposure-response") return <ExposureResponse />;
+  if (slug === "incident-log") return <IncidentLog />;
+  if (slug === "integrations") return <Integrations />;
   return <div className="page module-page">
     <PageHeader eyebrow="Feature demonstration" title={module.label} text="This concept is reserved for future work." />
     <Link className="button small" to="/app">Return to dashboard <Icon name="arrow" size={15}/></Link>
@@ -379,6 +385,8 @@ export const router = createBrowserRouter([
       { path: "/offline", Component: OfflineRoute },
       { path: "/login", element: <AuthPage key="login" mode="login" /> },
       { path: "/register", element: <AuthPage key="register" mode="register" /> },
+      { path: "/forgot-password", Component: ForgotPasswordPage },
+      { path: "/reset-password", Component: ResetPasswordPage },
       { path: "/app", element: <Protected><PrivacyProvider><AppShell /></PrivacyProvider></Protected>, children: [
         { index: true, Component: CaseDashboard },
         { path: "detection", Component: Detection },

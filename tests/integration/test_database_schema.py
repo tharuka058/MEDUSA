@@ -27,10 +27,11 @@ EXPECTED_TABLES = {
     "notifications",
     "audit_events",
     "educational_resources",
+    "password_reset_tokens",
 }
 
 
-def test_all_17_tables_and_extensions_exist(migrator_engine: Engine) -> None:
+def test_all_expected_tables_and_extensions_exist(migrator_engine: Engine) -> None:
     with migrator_engine.connect() as conn:
         tables = {
             row[0]

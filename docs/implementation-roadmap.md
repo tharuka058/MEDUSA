@@ -146,3 +146,95 @@ Verification on December 5, 2026 passed 81 backend, database and workflow tests,
 ## Phase 9 Buildathon release
 
 The existing local Compose workflow now serves the production PWA rather than the Vite development server. Release verification uses the same origin, container configuration, worker, policy headers and existing database volume as the demonstration. The rehearsal uses disposable fictional browser accounts and the documented review flow. The frozen review-only rules were tested against a new fictional challenge, with misses and false positives documented. Public deployment remains separate. [Buildathon demo](buildathon-demo.md)
+
+## Phase 10 remaining features
+
+Phase 10 delivers the remaining roadmap items one at a time. Each entry records what shipped, how it was verified and the limits that remain open.
+
+### 10.1 Incident Log
+
+`/app/module/incident-log` replaces the placeholder with an owner-scoped chronological log of incidents across all of the user's cases. A new read-only endpoint, `GET /api/v1/incidents`, joins incidents with their case and returns counts of synced evidence references and active attack-chain relationships. It filters by case, category (`incident_type`), review state and an inclusive date range, and supports both sort orders. No schema change was needed. Undated incidents are placed by the time they were saved and labelled as such. Each entry can change its review state in place and links to the Attack Chain with the incident preselected (`?case=…&incident=…`). It also links to the Evidence Vault, which filters the unlocked local list to items linked to that incident (`?incident=…`). Existing per-case incident endpoints are unchanged.
+
+Verification on 2026-12-19: three new pytest cases cover filters, ordering, pagination, link counts, input validation without echo, cross-account isolation, and a 404 for a foreign `case_id` with RLS confirmed at the database role. The full backend suite passed 85 tests with 1 skip, which is the optional model-weights smoke test. TypeScript and the production build passed. Alembic remained at `0009_prevention` with no drift. A new Playwright scenario covers filtering, review updates, the Attack Chain preselection, the Vault filter and Sinhala rendering.
+
+Open limits:
+- Vault links between local evidence and incidents stay encrypted on the device. The server-side count covers synced metadata only, and the Vault filter applies only after the vault is unlocked in the same browser.
+- Date filters use the browser's local calendar day converted to UTC. Incidents recorded with only a platform-reported time keep that time as entered.
+- Incident notes are not shown in the log, because they are stored as client ciphertext.
+
+### 10.2 Integrations
+
+`/app/module/integrations` replaces the placeholder with a settings page for the three optional integrations. Each shows its consent state and has an off switch that asks for confirmation:
+
+- **External text analysis (OpenAI).** Each account is now opted out by default. The opt-in is an active account-level consent receipt (`policy_version=external-ai-v1`) rather than a new column, so the consent history and the switch cannot disagree. `PUT /integrations/external-ai` creates or revokes it. Turning it off revokes the opt-in and every OpenAI case consent in one transaction. Preview and run return 403 `EXTERNAL_AI_DISABLED` without the opt-in. The pre-dispatch consent check also requires it, so withdrawing the opt-in mid-run cancels the request before anything is sent. Turning it on is refused when no provider is configured. AI Detection offers OpenAI only when the server has it configured and the account has opted in.
+- **Evidence metadata sync.** Shows per-case state, the consent date and the number of synced references. It can be turned on per case through the existing consent flow, or off per case or for all cases. `POST /integrations/metadata-sync/disable` sets `device_only` and revokes the matching receipts atomically, replacing the earlier multi-request client sequence.
+- **Offline public library.** Lists the saved language packs with their dates, removes one or all from Cache Storage, and links to the download page.
+
+The page also lists the full consent history with a withdraw action. No integration contacts platforms, police or emergency services, and none was added. No schema change was needed. Alembic remains at `0009_prevention` with no drift.
+
+Verification on 2026-12-19: six new pytest cases cover default-off and unavailable states, atomic revocation, local consents left untouched, the opt-in withdrawn mid-run blocking dispatch, per-case and global sync switches, and cross-account isolation. The existing external-analysis test now opts in first. The backend suite passed 91 tests with 1 skip, the optional model-weights test. TypeScript and the production build passed. All 19 Playwright scenarios passed, including a new Integrations scenario.
+
+Open limits:
+- Already-synced evidence references remain on the server after sync is turned off. They are removed per item in the Vault or by deleting the case, because removing them from the server would leave the local vault records stale.
+- The OpenAI on path is covered by pytest with a stub provider. The browser test environment has no provider configured.
+- A request already sent to OpenAI cannot be recalled by turning the integration off.
+- The offline library state is per browser and is not shown on other devices.
+- Integration changes are recorded as consent receipts. Dedicated `audit_events` entries are part of production hardening (10.8).
+
+### 10.3 Password reset
+
+Phase 10.3 adds a complete password reset flow.
+
+- **Endpoints.** `POST /auth/password-reset/request` and `POST /auth/password-reset/confirm`.
+- **Pages.** `/forgot-password` and `/reset-password`, reached from "Forgot password?" on the sign-in page.
+- **Request.** The request endpoint always returns the same 202 message, so it does not reveal whether an account exists.
+- **Tokens.** Each token is 256 bits. Only its SHA-256 digest is stored.
+- **Single use and lifetime.** A token works once and expires after 30 minutes by default; the database caps this at 60. A newer request supersedes older tokens.
+- **Rate limits.** 5 requests per minute per IP and 3 per hour per account. Confirmation is limited to 10 per minute per IP.
+- **Link handling.** The token travels in the URL fragment. The page removes it from the address bar as soon as it is read, including when the link opens in a tab already on the page.
+- **Successful reset.** It revokes every session, clears the refresh cookie, and signs out other tabs.
+- **Database.** Migration `0010_password_reset` adds `password_reset_tokens` with FORCE RLS. The application role can only `SELECT` its own rows. Narrow SECURITY DEFINER functions issue and consume tokens and write `auth.password_reset_requested` and `auth.password_reset_completed` audit events.
+- **Email delivery.** It sits behind a `MailProvider` interface with these providers:
+  - `console`: development default.
+  - `file`: browser tests.
+  - `smtp`: STARTTLS or TLS, configured through `.env`.
+  - `disabled`.
+
+  The development providers are refused outside development. Mail is sent after the response, so delivery time is not visible to the caller. Email text is neutral and available in English, Sinhala and Tamil.
+- **Vault.** Both pages state that a reset does not unlock the Evidence Vault.
+
+Verification on 2026-12-19: seven new pytest cases cover the following:
+- non-enumeration and the stored digest and TTL
+- the Sinhala template
+- weak password rejection
+- revocation of sessions on two devices
+- old password rejection
+- single use, superseding and expiry
+- audit events
+- the per-account cap and the per-IP limit
+- Origin/CSRF enforcement
+- RLS isolation of token rows and refused direct writes by the application role
+- the database TTL ceiling
+
+Seventeen more cover the mail layer with a stub SMTP client:
+- STARTTLS with a verifying TLS context, the TLS-on-connect mode, and login
+- failure logs that omit the address, link and server reply
+- the file outbox
+- neutral wording in all three languages
+- the configuration guards: development-only providers, required SMTP settings, and an HTTPS origin-only `PUBLIC_APP_URL`
+
+The schema test now expects 18 tables. The backend suite passed 115 tests with 1 skip, the optional model-weights test. Alembic reached `0010_password_reset` with no drift, and a downgrade and upgrade round-trip succeeded. TypeScript and the production build passed. Two new Playwright scenarios cover the following:
+- the generic confirmation and the invalid and mismatched link states
+- the full emailed-link flow through the file outbox, checking that a second signed-in device is signed out, the link works once, the old password is refused and the new one works
+
+The full Playwright run passed 20 of 21. The failure was the existing offline test's mobile navigation focus check, which passed 12 of 12 on repeat and is unrelated to this change.
+
+Open limits:
+- Rate limits are in-process per worker until the shared Redis limiter (10.8). The per-account hourly cap is enforced in the database and already holds across workers.
+- Response time can still differ slightly between existing and unknown accounts because of the database write. Email delivery itself happens after the response.
+- Sinhala and Tamil email and screen text are drafts pending native-speaker review.
+- Email addresses are not verified at registration, so a reset goes to whatever address was registered.
+- A reset cannot recover the Evidence Vault. A forgotten vault passphrase still means local evidence cannot be decrypted.
+- SMTP delivery was tested against a stub SMTP client only. Sending through a real relay, including SPF/DKIM alignment for the sender domain, has to be checked during deployment.
+- A non-development deployment refuses to start until `MAIL_PROVIDER` is set to `smtp` or `disabled`.
+- The file outbox used by browser tests holds live reset links. It is development-only and should be cleared after testing.

@@ -66,6 +66,9 @@ def test_external_requires_preview_active_case_consent_and_redacts(clients, monk
 
     monkeypatch.setattr(analysis, "provider", External)
     message = "I will hurt you. Contact @fictional_handle or test@example.org."
+    blocked = first.post(f"{endpoint}/preview", headers=owner, json={"approved_excerpt": message})
+    assert blocked.status_code == 403 and blocked.json()["error"]["code"] == "EXTERNAL_AI_DISABLED"
+    assert first.put(f"{BASE}/integrations/external-ai", headers=owner, json={"enabled": True}).status_code == 200
     preview = first.post(f"{endpoint}/preview", headers=owner, json={"approved_excerpt": message}).json()
     assert "@fictional_handle" not in preview["minimized_excerpt"]
     data = {"provider": "openai", "approved_excerpt": message, "consent_receipt_id": consent(first, owner, case_id, "openai")}

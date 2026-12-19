@@ -864,6 +864,9 @@ html {
 .auth-panel h1, .phase-heading h1 { margin: 8px 0 20px; }
 .auth-panel > p { margin-top: 20px; }
 .auth-panel > p a { text-decoration: underline; }
+.auth-panel > .reset-sent { font-weight: 700; }
+.auth-panel > .reset-note { font-size: .9rem; opacity: .85; }
+.auth-panel > .button.full { margin: 16px 0; }
 .phase-heading { margin-bottom: 18px; }
 .phase-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px; align-items: start; }
 .phase-panel { padding: clamp(16px, 3vw, 28px); overflow-wrap: anywhere; }
@@ -954,6 +957,51 @@ html {
 .inspection-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dashboard-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: 1rem; }
 .dashboard-totals dd { margin: .25rem 0 0; font-size: 1.35rem; font-weight: 700; }
+
+.incident-log-filters { margin-bottom: 20px; }
+.incident-log-filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px; margin-bottom: 12px; }
+.incident-log-filter-grid label, .incident-log-review { display: grid; gap: 6px; font-weight: 600; }
+.incident-log-filter-grid :is(input, select), .incident-log-review select {
+  max-width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit;
+}
+.incident-log-hint { margin: 10px 0 0; font-size: .9rem; opacity: .85; }
+.incident-log-list { display: grid; gap: 0; padding: 0; margin: 16px 0; list-style: none; }
+.incident-log-item { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); gap: 16px; padding: 16px 0 16px 18px;
+  border-left: 2px solid #c8638c; position: relative; }
+.incident-log-item::before { content: ""; position: absolute; left: -7px; top: 22px; width: 12px; height: 12px; border-radius: 50%;
+  background: #C2185B; box-shadow: 0 0 0 3px var(--surface); }
+.incident-log-time { display: grid; gap: 4px; font-weight: 600; }
+.incident-log-time small { font-weight: 400; opacity: .8; }
+.incident-log-body h3 { margin: 0 0 6px; }
+.incident-log-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 10px; }
+.incident-log-tag { padding: 2px 10px; border-radius: 999px; background: #fbe9f1; color: #68153e; font-weight: 600; font-size: .85rem; }
+[data-theme="dark"] .incident-log-tag { background: #68153e; color: #ffe3ee; }
+.incident-log-counts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0 0 12px; }
+.incident-log-counts div { display: flex; gap: 6px; }
+.incident-log-counts dt { opacity: .85; }
+.incident-log-counts dd { margin: 0; font-weight: 700; }
+@media(max-width:640px) { .incident-log-item { grid-template-columns: minmax(0, 1fr); gap: 8px; } }
+
+.integration-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 20px; margin-bottom: 20px; align-items: start; }
+.integration-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.integration-head h2 { margin: 0; }
+.integration-state { padding: 3px 12px; border-radius: 999px; font-weight: 700; font-size: .85rem;
+  border: 1px solid var(--border); background: var(--surface); }
+.integration-state.is-on { background: #C2185B; border-color: #C2185B; color: #fff; }
+.integration-card > p { margin: 12px 0; }
+.integration-facts { display: grid; gap: 6px; margin: 0 0 12px; }
+.integration-facts div { display: flex; flex-wrap: wrap; gap: 6px; }
+.integration-facts dt { opacity: .85; }
+.integration-facts dt::after { content: ":"; }
+.integration-facts dd { margin: 0; font-weight: 700; }
+.integration-cases { display: grid; gap: 10px; padding: 0; margin: 12px 0; list-style: none; }
+.integration-cases li, .integration-receipt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border); }
+.integration-cases small, .integration-receipt small { display: block; }
+.integration-confirm { flex-basis: 100%; display: grid; gap: 10px; margin-top: 10px; padding: 14px; border-radius: 12px;
+  border: 1px solid #c8638c; background: #fbe9f1; color: #41132d; }
+[data-theme="dark"] .integration-confirm { background: #3b1028; color: #ffe3ee; }
+.integration-confirm p { margin: 0; }
 
 :lang(si) { font-family: "Noto Sans Sinhala", "DM Sans", sans-serif; }
 :lang(ta) { font-family: "Noto Sans Tamil", "DM Sans", sans-serif; }

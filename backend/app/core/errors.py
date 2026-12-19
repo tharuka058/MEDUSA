@@ -64,4 +64,5 @@ SAFE_FIELDS = {
     "email", "password", "display_alias", "language", "theme", "title", "incident_type",
     "platform", "occurred_at", "storage_mode", "status", "case_id", "incident_id",
     "limit", "offset", "purpose", "scope", "device_label", "confirmation", "quick_exit_url",
+    "review_status", "occurred_from", "occurred_to", "order", "enabled", "token",
 }

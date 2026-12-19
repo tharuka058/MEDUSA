@@ -1,8 +1,10 @@
 """Versioned routes for user settings, cases, incidents, and consent."""
 
+from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
+from pydantic import AwareDatetime
 from sqlalchemy import select
 
 from app.api.v1.auth import clear_cookie
@@ -108,6 +110,28 @@ async def incidents(case_id: UUID, db: Db, actor: Current, pagination: Page):
     await service.get_case(db, actor.user_id, case_id)
     query = owned_incidents(actor.user_id, case_id).order_by(Incident.occurred_at.desc().nulls_last(), Incident.id)
     return await page(db, query, pagination.limit, pagination.offset, lambda row: service.fields(row, service.INCIDENT_FIELDS))
+
+
+@router.get("/incidents", tags=["Incidents"])
+async def incident_log(
+    db: Db, actor: Current, pagination: Page,
+    case_id: UUID | None = None,
+    incident_type: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_-]{0,47}$")] = None,
+    review_status: schema.ReviewStatus | None = None,
+    occurred_from: AwareDatetime | None = None,
+    occurred_to: AwareDatetime | None = None,
+    order: Literal["newest", "oldest"] = "newest",
+):
+    """Owner-scoped chronological incident log across cases."""
+    if occurred_from and occurred_to and occurred_from > occurred_to:
+        raise ApiError(400, "VALIDATION_ERROR", "Check the information you entered.")
+    if case_id is not None:
+        await service.get_case(db, actor.user_id, case_id)
+    return await service.incident_log(
+        db, actor.user_id, pagination,
+        case_id=case_id, incident_type=incident_type, review_status=review_status,
+        occurred_from=occurred_from, occurred_to=occurred_to, newest_first=order == "newest",
+    )
 
 
 @router.post("/cases/{case_id}/incidents", status_code=201, tags=["Incidents"])

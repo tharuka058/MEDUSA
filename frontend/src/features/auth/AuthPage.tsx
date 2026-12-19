@@ -44,6 +44,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
         {notice && <p role="alert" className="phase-error">{notice}</p>}
         <button className="button full" disabled={busy || auth.status === "loading"}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
       </form>
+      {!register && <p><Link to="/forgot-password">Forgot password?</Link></p>}
       <p>{register ? <Link to="/login">Already have an account? Sign in</Link> : <Link to="/register">Create an account</Link>}</p>
       <Link to="/offline">Open restricted offline tools</Link>
     </section>

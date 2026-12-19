@@ -11,7 +11,8 @@ RUN pip install --no-cache-dir -r /app/backend/requirements.txt
 COPY backend/app /app/backend/app
 COPY ai-engine/medusa_ai /app/ai-engine/medusa_ai
 
-RUN useradd --create-home --shell /bin/bash appuser
+RUN useradd --create-home --shell /bin/bash appuser \
+    && install -d -o appuser -g appuser -m 700 /home/appuser/mail-outbox
 USER appuser
 
 EXPOSE 8000

@@ -18,13 +18,14 @@ from app.models.governance import (
     Report,
     TrustedContact,
 )
-from app.models.user import AuthSession, User, UserPreference, UserProfile
+from app.models.user import AuthSession, PasswordResetToken, User, UserPreference, UserProfile
 
 __all__ = [
     "Base",
     "User",
     "UserProfile",
     "AuthSession",
+    "PasswordResetToken",
     "UserPreference",
     "Case",
     "Incident",

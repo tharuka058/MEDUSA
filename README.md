@@ -66,7 +66,7 @@ MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault 
 
 Open **AI Detection** to analyze a manually entered excerpt or use **Use text in analysis** from an unlocked vault text preview. The local LangGraph baseline runs on the MEDUSA server without a paid provider. Review possible findings and save category decisions to the case. Quoted excerpts remain transient. [Fictional evaluation and limitations](ai-engine/evaluation/README.md)
 
-Install the AI package for host-side development with `python -m pip install -e ./ai-engine`. Docker includes the AI engine. The optional OpenAI adapter requires `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and a server-side `OPENAI_API_KEY`. It still requires an exact excerpt preview and case-specific consent before each request.
+Install the AI package for host-side development with `python -m pip install -e ./ai-engine`. Docker includes the AI engine. The optional OpenAI adapter requires `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and a server-side `OPENAI_API_KEY`. Each account must also turn it on in **Integrations**, and every request still requires an exact excerpt preview and case-specific consent.
 
 Open **Attack Chain** or **Threat Map** to connect existing incident records, review suggestions and inspect recorded concerns. The graph uses a local LangGraph workflow and React Flow, with a keyboard-accessible timeline. **Safety alerts** opens neutral in-app suggestions. Try the [fictional walkthrough and evaluation](docs/phase-4-demo.md).
 
@@ -94,7 +94,7 @@ npm exec -- playwright install chromium
 npm run test:e2e
 ```
 
-Set `MEDUSA_E2E_BROWSER=msedge` to run Playwright against installed Edge instead. The backend suite requires the restricted and migrator database URLs described in the deployment plan. Production requires HTTPS, explicit origins, and Ed25519 PEM keys. Password reset requires an email delivery service and is unavailable in this phase.
+Set `MEDUSA_E2E_BROWSER=msedge` to run Playwright against installed Edge instead. The backend suite requires the restricted and migrator database URLs described in the deployment plan. Production requires HTTPS, explicit origins, and Ed25519 PEM keys. Production password reset requires an SMTP relay (`MAIL_PROVIDER=smtp`) or `MAIL_PROVIDER=disabled`. The development console and file providers are refused outside development. To run the full emailed-link browser scenario, start the backend with `MAIL_PROVIDER=file` and set `MEDUSA_E2E_MAIL_DIR` to the mounted outbox. Without it, that scenario is skipped.
 
 ---
 
@@ -150,3 +150,22 @@ English, Sinhala and Tamil share a centralized interface catalog. English is sho
 Run `docker compose up -d --build --wait`, then open <http://localhost:5173>. Compose builds and serves the production PWA locally and forwards same-origin API calls to FastAPI. The database volume remains in place. The local release uses Vite Preview as a loopback verification and demonstration server. Public deployment is outside this release.
 
 Use the [fictional demonstration](docs/buildathon-demo.md) and [evaluation notes](ai-engine/evaluation/README.md) to rehearse. The detection rules are experimental, and the separate release challenge exposed substantial gaps for quoted speech, indirect threats and mixed-language messages. Review results in context throughout the demonstration.
+
+## Phase 10 remaining features
+
+**Incident Log** lists the incidents you recorded across all of your cases in date order. Filter by case, category, review state or date range, and update an incident's review state in place. Each entry opens the Attack Chain with that incident selected, or opens the Evidence Vault filtered to evidence you linked to it on this device. Incidents without a recorded date are placed by the time they were saved. Evidence counts reflect synced metadata only.
+
+**Integrations** shows every optional feature that sends information beyond the device or keeps extra copies on it, with its current consent state and an off switch:
+- **External text analysis** is off for every account until you turn it on, and only when the server has a provider configured. Turning it off withdraws every related consent, including for a request not yet sent.
+- **Evidence metadata sync** can be turned on or off per case, or off for all cases at once. References already synced stay until you remove them in the vault.
+- **Offline public library** lists which languages are saved in this browser, and each can be removed.
+
+The page also lists your full consent history, where you can withdraw individual consents. MEDUSA has no integrations that contact platforms, police or emergency services.
+
+**Password reset.** Choose **Forgot password?** on the sign-in page and enter your email.
+- The confirmation looks the same whether or not an account exists.
+- The emailed link works once and expires after 30 minutes. The email uses neutral wording.
+- Choosing a new password signs you out on every device.
+- A reset does not unlock the Evidence Vault, whose passphrase never leaves your device.
+- In local development the email is printed to the backend log (`docker compose logs backend`) rather than sent.
+- For production, set `MAIL_PROVIDER=smtp` and the `SMTP_*` values in `.env`. See the deployment plan.

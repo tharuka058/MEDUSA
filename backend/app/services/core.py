@@ -2,9 +2,11 @@
 
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
-from app.models import AIAnalysisRun, Case, ConsentReceipt, EvidenceMetadata, Incident, Report
+from app.models import (
+    AIAnalysisRun, Case, ConsentReceipt, EvidenceMetadata, Incident, IncidentEvidenceLink, IncidentRelationship, Report,
+)
 from app.repositories.core import owned_cases, owned_incidents, require_owned
 from app.services.auth import now
 
@@ -66,6 +68,62 @@ async def create_incident(db, owner, case_id, data):
     db.add(incident)
     await db.flush()
     return incident
+
+
+async def incident_log(
+    db, owner, pagination, *, case_id=None, incident_type=None, review_status=None,
+    occurred_from=None, occurred_to=None, newest_first=True,
+):
+    """Cross-case incident timeline. Undated incidents use the time they were recorded."""
+    timeline_at = func.coalesce(Incident.occurred_at, Incident.created_at)
+    evidence = select(func.count()).select_from(IncidentEvidenceLink).where(
+        IncidentEvidenceLink.incident_id == Incident.id, IncidentEvidenceLink.owner_user_id == owner,
+    ).scalar_subquery()
+
+    def relationships(state):
+        return select(func.count()).select_from(IncidentRelationship).where(
+            IncidentRelationship.owner_user_id == owner, IncidentRelationship.removed_at.is_(None),
+            IncidentRelationship.confirmation_state == state,
+            or_(IncidentRelationship.source_incident_id == Incident.id,
+                IncidentRelationship.target_incident_id == Incident.id),
+        ).scalar_subquery()
+
+    query = select(
+        Incident, Case.title, Case.case_code, timeline_at.label("timeline_at"),
+        evidence.label("evidence"), relationships("confirmed").label("confirmed"),
+        relationships("suggested").label("suggested"),
+    ).join(Case, (Case.id == Incident.case_id) & (Case.owner_user_id == Incident.owner_user_id)).where(
+        Incident.owner_user_id == owner,
+    )
+    if case_id is not None:
+        query = query.where(Incident.case_id == case_id)
+    if incident_type:
+        query = query.where(Incident.incident_type == incident_type)
+    if review_status:
+        query = query.where(Incident.review_status == review_status)
+    if occurred_from:
+        query = query.where(timeline_at >= occurred_from)
+    if occurred_to:
+        query = query.where(timeline_at <= occurred_to)
+    direction = timeline_at.desc() if newest_first else timeline_at.asc()
+    query = query.order_by(direction, Incident.created_at.desc(), Incident.id)
+
+    limit, offset = pagination.limit, pagination.offset
+    rows = (await db.execute(query.offset(offset).limit(limit + 1))).all()
+    has_more = len(rows) > limit
+    types = await db.scalars(select(Incident.incident_type).where(Incident.owner_user_id == owner)
+                             .distinct().order_by(Incident.incident_type))
+    return {
+        "items": [{
+            **fields(row.Incident, INCIDENT_FIELDS),
+            "case_title": row.title, "case_code": row.case_code, "timeline_at": row.timeline_at,
+            "dated": row.Incident.occurred_at is not None,
+            "linked_evidence": row.evidence,
+            "relationships": {"confirmed": row.confirmed, "suggested": row.suggested},
+        } for row in rows[:limit]],
+        "incident_types": list(types),
+        "pagination": {"limit": limit, "next_cursor": str(offset + limit) if has_more else None, "has_more": has_more},
+    }
 
 
 async def create_consent(db, owner, data):
