@@ -81,6 +81,7 @@ test("shows each integration's consent state and turns them off after confirmati
     expect(await page.evaluate(async () => Boolean(await (await caches.open("medusa-public-library-v2")).match("/public-library/si.json")))).toBe(false);
 
     await page.getByRole("link", { name: "Check messages" }).click();
+    await page.getByText("Change saving or language (optional)", { exact: true }).click();
     await expect(page.getByText("External analysis is unavailable.", { exact: false })).toBeVisible();
   } finally {
     const fresh = await context.request.post(`${api}/auth/login`, { headers, data: { email: user.email, password: user.password } });

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import { checkDimensions, download } from "./files";
+import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { ocrLanguages, recognizeLines, type OcrLanguage } from "./ocr";
 import { pad, suggestRedactions, type Suggestion, type SuggestionKind } from "./redactionSuggestions";
 
@@ -142,6 +143,7 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
   const [draft, setDraft] = useState<Region | null>(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [confirmUnmasked, setConfirmUnmasked] = useState(false);
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [focus, setFocus] = useState("");
 
@@ -247,7 +249,7 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
 
   return <section className="panel phase-panel safeshare" aria-label="SafeShare">
     <div className="vault-row"><h2>SafeShare</h2><button className="soft-button" onClick={onClose}>Close SafeShare</button></div>
-    <p>Draw over faces or other sensitive regions, or enter pixel coordinates. Review the blacked-out copy before export.</p>
+    <p>Draw over names, faces or private details on the sanitized preview. The original stays unchanged. Review the copy before exporting.</p>
     {!!suggestions.length && <p className="safeshare-hint">Dashed outlines are suggestions. They are not part of the export until you apply them.</p>}
     <div className="safeshare-previews">
       <figure><figcaption>Original preview</figcaption><canvas ref={before} aria-label="Original image preview" /></figure>
@@ -268,21 +270,24 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
         onPointerCancel={() => { start.current = null; setDraft(null); }}
         onLostPointerCapture={() => { start.current = null; setDraft(null); }} /></figure>
     </div>
-    {!!dimensions.width && <form className="vault-coordinates" onSubmit={addCoordinates}>
+    {!!dimensions.width && <details><summary>Precise redaction (optional)</summary><form className="vault-coordinates" onSubmit={addCoordinates}>
       <label>X (px)<input name="x" type="number" min={0} max={dimensions.width - 1} required /></label>
       <label>Y (px)<input name="y" type="number" min={0} max={dimensions.height - 1} required /></label>
       <label>Width (px)<input name="width" type="number" min={1} max={dimensions.width} required /></label>
       <label>Height (px)<input name="height" type="number" min={1} max={dimensions.height} required /></label>
       <button className="soft-button" disabled={exporting}>Add redaction</button>
-    </form>}
+    </form></details>}
     {!!dimensions.width && <SuggestionPanel image={() => bitmap.current} dimensions={dimensions} signal={signal}
       disabled={exporting} suggestions={suggestions} setSuggestions={setSuggestions} focus={focus} setFocus={setFocus}
       onApply={(boxes) => setRegions((items) => [...items, ...boxes])} />}
     {error && <p role="alert">{error}</p>}
     {!dimensions.width && !error && <p role="status">Opening image…</p>}
+    {dimensions.width > 0 && <p role="status">{regions.length ? <><span>Covered areas:</span> {regions.length}</> : "No areas are covered yet. Visible information remains in the image."}</p>}
+    <p>Export creates a PNG copy with embedded metadata removed. Review the image yourself before sharing it.</p>
     <div className="vault-row">
       <button className="soft-button" disabled={!regions.length || exporting} onClick={() => setRegions((items) => items.slice(0, -1))}>Undo redaction</button>
-      <button className="button" disabled={!dimensions.width || exporting || !!draft} onClick={() => void exportCopy()}>Export sanitized PNG</button>
+      <button className="button" disabled={!dimensions.width || exporting || !!draft} onClick={() => { if (regions.length === 0) setConfirmUnmasked(true); else void exportCopy(); }}>Export sanitized PNG</button>
     </div>
+    {confirmUnmasked && <ConfirmDialog title="Export without covering anything?" description="Embedded image metadata will be removed, but names, faces and other visible details will remain in the image." confirmLabel="Export copy" danger={false} onCancel={() => setConfirmUnmasked(false)} onConfirm={() => { setConfirmUnmasked(false); void exportCopy(); }} />}
   </section>;
 }

@@ -39,6 +39,10 @@ async function openNewVault(page: Page) {
   await page.goto("/app/vault");
   await page.getByLabel("Vault passphrase", { exact: true }).fill(passphrase);
   await page.getByLabel("Confirm vault passphrase").fill(passphrase);
+  await page.getByRole("button", { name: "Show passphrase" }).click();
+  await expect(page.getByLabel("Vault passphrase", { exact: true })).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide passphrase" }).click();
+  await expect(page.getByLabel("Vault passphrase", { exact: true })).toHaveAttribute("type", "password");
   await page.getByRole("button", { name: "Create vault", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Saved on this device" })).toBeVisible();
 }
@@ -53,9 +57,10 @@ async function addText(page: Page, label = title) {
   await page.getByRole("combobox", { name: "Source", exact: true }).selectOption("text");
   await page.getByLabel("Evidence text", { exact: true }).fill(content);
   await page.getByLabel("Evidence title", { exact: true }).fill(label);
+  await page.getByText("Add details or link a situation (optional)", { exact: true }).click();
   await page.getByRole("combobox", { name: "Evidence category", exact: true }).selectOption("Message");
   await page.getByRole("button", { name: "Save evidence", exact: true }).click();
-  await expect(page.getByRole("heading", { name: label, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: label || "Saved message", exact: true })).toBeVisible();
 }
 
 async function confirm(page: Page) {
@@ -67,7 +72,7 @@ test("encrypts originals, survives reload, rejects a wrong passphrase and locks 
   try {
     await openNewVault(page);
     await addText(page);
-    await addText(page, "Second fictional evidence");
+    await addText(page, "");
     const storage = await page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open("medusa-evidence");
@@ -217,6 +222,10 @@ test("exports a flattened SafeShare PNG with permanent masks and no source metad
     await page.getByLabel("Evidence file").setInputFiles({ name: "fictional.png", mimeType: "image/png", buffer: original });
     await page.getByRole("button", { name: "Save evidence" }).click();
     await page.getByRole("button", { name: "Open SafeShare" }).click();
+    await page.getByRole("button", { name: "Export sanitized PNG" }).click();
+    await expect(page.getByRole("dialog", { name: "Export without covering anything?" })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await page.getByText("Precise redaction (optional)", { exact: true }).click();
     await page.getByLabel("X (px)", { exact: true }).fill("0");
     await page.getByLabel("Y (px)", { exact: true }).fill("0");
     await page.getByLabel("Width (px)", { exact: true }).fill("5");
@@ -256,17 +265,33 @@ test("syncs only technical metadata, recovers from errors, and clears the vault 
   const requests: { url: string; postData: string | null }[] = [];
   page.on("request", (request) => requests.push({ url: request.url(), postData: request.postData() }));
   try {
-    const newCase = await page.request.post(`${api}/cases`, { headers: user.headers, data: { title: "Fictional sync case" } });
-    const { id: caseId } = await newCase.json();
-    const newIncident = await page.request.post(`${api}/cases/${caseId}/incidents`, {
-      headers: user.headers, data: { title: "Fictional sync incident", incident_type: "test" },
-    });
-    expect(newIncident.status()).toBe(201);
-    await openNewVault(page);
-    await addText(page);
+    await page.goto("/app");
+    const starter = page.getByRole("region", { name: "Record what happened" });
+    await starter.getByLabel("What happened?").fill("Fictional sync case");
+    const responsePromise = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/v1/incidents/quick-record" && response.status() === 201);
+    await starter.getByRole("button", { name: "Save what happened" }).click();
+    const { case: { id: caseId }, incident: { id: incidentId } } = await (await responsePromise).json();
+    await starter.getByRole("link", { name: "Save evidence privately" }).click();
+    await page.getByLabel("Vault passphrase", { exact: true }).fill(passphrase);
+    await page.getByLabel("Confirm vault passphrase").fill(passphrase);
+    await page.getByRole("button", { name: "Create vault", exact: true }).click();
+    await page.getByRole("button", { name: "Add evidence", exact: true }).click();
+    await page.getByRole("combobox", { name: "Source", exact: true }).selectOption("text");
+    await page.getByLabel("Evidence text", { exact: true }).fill(content);
+    await page.getByLabel("Evidence title", { exact: true }).fill(title);
+    await page.getByText("Add details or link a situation (optional)", { exact: true }).click();
+    await expect(page.getByRole("combobox", { name: "Save with a case" })).toHaveValue(caseId);
+    await expect(page.getByRole("combobox", { name: "Save with an incident" })).toHaveValue(incidentId);
+    await page.context().setOffline(true);
+    await expect(page.getByRole("combobox", { name: "Save with a case" })).toHaveCount(0);
+    await page.context().setOffline(false);
+    await expect(page.getByRole("combobox", { name: "Save with a case" })).toHaveValue(caseId);
+    await expect(page.getByRole("combobox", { name: "Save with an incident" })).toHaveValue(incidentId);
+    await page.getByRole("button", { name: "Save evidence", exact: true }).click();
+    await expect(page.getByText("Evidence saved and encrypted on this device.")).toBeVisible();
     await page.getByRole("button", { name: "Edit details and links" }).click();
-    await page.getByRole("combobox", { name: "Link case", exact: true }).selectOption({ label: "Fictional sync case" });
-    await page.getByRole("combobox", { name: "Link incident", exact: true }).selectOption({ label: "Fictional sync incident" });
+    await expect(page.getByRole("combobox", { name: "Link case", exact: true })).toHaveValue(caseId);
+    await expect(page.getByRole("combobox", { name: "Link incident", exact: true })).toHaveValue(incidentId);
     await page.getByRole("button", { name: "Save details" }).click();
 
     const evidencePath = new URL(`${api}/cases/${caseId}/evidence`).pathname;

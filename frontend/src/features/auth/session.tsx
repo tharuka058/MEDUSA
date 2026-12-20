@@ -184,7 +184,7 @@ export function Protected({ children }: { children: ReactNode }) {
   if (auth.status === "loading") return <main className="auth-page" role="status">Restoring your session…</main>;
   if (auth.status === "unavailable") return <main className="auth-page"><div className="panel auth-panel">
     <h1>We can't reach MEDUSA right now</h1>
-    <p>This is usually a short connection problem. Anything saved on this device is safe. Wait a minute, then try again.</p>
+    <p>Check your connection and try again. You can use the offline tools while the server is unavailable.</p>
     <button className="button full" onClick={() => void auth.restore().catch(() => undefined)}>Try again</button>
     <p className="auth-alt"><Link to="/offline">Use offline tools instead</Link></p>
   </div></main>;

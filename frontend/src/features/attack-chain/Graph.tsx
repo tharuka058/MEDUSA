@@ -3,7 +3,7 @@ import { Background, Controls, Position, ReactFlow, type Edge, type Node } from 
 import "@xyflow/react/dist/style.css";
 
 export type Incident = {
-  id: string; title: string; incident_type: string; occurred_at: string | null; platform: string | null;
+  id: string; title: string; incident_type: string; occurred_at: string | null; created_at?: string; platform: string | null;
   evidence_ids: string[]; reviewed_findings: { run_id: string; category: string }[];
 };
 export type Entity = { id: string; incident_id: string | null; display_label: string; platform: string | null };

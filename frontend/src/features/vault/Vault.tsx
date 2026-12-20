@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
 import { setupVault, unlockVault, seal, sealDetails, unseal, sha256 } from "./crypto";
@@ -49,13 +49,17 @@ async function readItems(owner: string, key: CryptoKey, signal: AbortSignal) {
 
 export function EvidenceVault() {
   const { user } = useAuth();
-  return user ? <Vault key={user.id} owner={user.id} /> : null;
+  const location = useLocation();
+  const initialCaseId = typeof location.state?.caseId === "string" ? location.state.caseId : "";
+  const initialIncidentId = typeof location.state?.incidentId === "string" ? location.state.incidentId : "";
+  return user ? <Vault key={user.id} owner={user.id} initialCaseId={initialCaseId} initialIncidentId={initialIncidentId} /> : null;
 }
 
-function Vault({ owner }: { owner: string }) {
+function Vault({ owner, initialCaseId, initialIncidentId }: { owner: string; initialCaseId: string; initialIncidentId: string }) {
   const [header, setHeader] = useState<VaultHeader | null | undefined>();
   const [ready, setReady] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [visiblePassword, setVisiblePassword] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [items, setItems] = useState<VaultItem[]>([]);
@@ -70,6 +74,7 @@ function Vault({ owner }: { owner: string }) {
     setError("");
     setItems([]);
     setOpening(false);
+    setVisiblePassword(false);
     setReady(false);
   }
 
@@ -120,7 +125,9 @@ function Vault({ owner }: { owner: string }) {
     const password = String(new FormData(form).get("passphrase"));
     const repeat = new FormData(form).get("repeat");
     form.reset();
+    setVisiblePassword(false);
     setError("");
+    if (opening) return;
     if (!header && repeat !== password) { setError("The passphrases do not match."); return; }
     const controller = new AbortController();
     lifecycle.current?.abort();
@@ -155,14 +162,17 @@ function Vault({ owner }: { owner: string }) {
     {notice && <p role="status">{notice}</p>}
     {error && <p className="phase-error" role="alert">{error}</p>}
     {ready && key.current && lifecycle.current ?
-      <Unlocked owner={owner} vaultKey={key.current} signal={lifecycle.current.signal} items={items} setItems={setItems} /> :
+      <Unlocked owner={owner} vaultKey={key.current} signal={lifecycle.current.signal} items={items} setItems={setItems} initialCaseId={initialCaseId} initialIncidentId={initialIncidentId} /> :
       <section className="panel phase-panel vault-access">
         <h2>{header === null ? "Create a vault" : "Vault locked"}</h2>
-        <p>Forgotten vault credentials can make your local evidence permanently unrecoverable. Your MEDUSA account password cannot unlock it.</p>
+        <p>{header === null ? "Create a separate passphrase to protect your screenshots, messages and files." : "Enter your separate vault passphrase to see your saved evidence."}</p>
+        <p className="vault-privacy-note">Your evidence stays encrypted in this browser. If you forget the passphrase or lose browser data, the evidence may be unrecoverable.</p>
         {header === undefined && !error && <p role="status">Checking browser storage…</p>}
         {header !== undefined && <form className="phase-form" onSubmit={access}>
-          <label>Vault passphrase<input name="passphrase" type="password" autoComplete={header ? "current-password" : "new-password"} minLength={header ? 1 : 12} maxLength={256} required /></label>
-          {header === null && <label>Confirm vault passphrase<input name="repeat" type="password" autoComplete="new-password" required minLength={12} maxLength={256} /></label>}
+          {header === null && <p>Choose at least 12 characters. Keep this phrase separate from your account password.</p>}
+          <label>Vault passphrase<input name="passphrase" type={visiblePassword ? "text" : "password"} disabled={opening} autoComplete={header ? "current-password" : "new-password"} minLength={header ? 1 : 12} maxLength={256} required /></label>
+          {header === null && <label>Confirm vault passphrase<input name="repeat" type={visiblePassword ? "text" : "password"} disabled={opening} autoComplete="new-password" required minLength={12} maxLength={256} /></label>}
+          <button className="soft-button" type="button" disabled={opening} onClick={() => setVisiblePassword((value) => !value)}>{visiblePassword ? "Hide passphrase" : "Show passphrase"}</button>
           <button className="button" disabled={opening}>{opening ? "Opening…" : header ? "Unlock vault" : "Create vault"}</button>
         </form>}
       </section>}
@@ -172,7 +182,7 @@ function Vault({ owner }: { owner: string }) {
 type VaultContext = { owner: string; vaultKey: CryptoKey; signal: AbortSignal };
 type ItemSetter = React.Dispatch<React.SetStateAction<VaultItem[]>>;
 
-function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & { items: VaultItem[]; setItems: ItemSetter }) {
+function Unlocked({ owner, vaultKey, signal, items, setItems, initialCaseId, initialIncidentId }: VaultContext & { items: VaultItem[]; setItems: ItemSetter; initialCaseId: string; initialIncidentId: string }) {
   const online = useOnline();
   const [showDraft, setShowDraft] = useState(false);
   const [showReport, setShowReport] = useState(false);
@@ -182,6 +192,14 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   const [selected, setSelected] = useState<string | null>(null);
   const [cases, setCases] = useState<CaseChoice[]>([]);
   const [caseError, setCaseError] = useState(false);
+  const [caseLoading, setCaseLoading] = useState(online);
+  const [linkCase, setLinkCase] = useState("");
+  const [linkIncident, setLinkIncident] = useState("");
+  const [linkIncidents, setLinkIncidents] = useState<IncidentChoice[]>([]);
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkError, setLinkError] = useState(false);
+  const initialLink = useRef({ caseId: initialCaseId, incidentId: initialIncidentId });
+  const [captureNotice, setCaptureNotice] = useState("");
   const [adding, setAdding] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [source, setSource] = useState<"file" | "text">("file");
@@ -191,12 +209,46 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
 
   function loadCases() {
     setCaseError(false);
+    setCaseLoading(true);
     void getChoices<CaseChoice>("/cases", signal).then((rows) => {
-      if (!signal.aborted) setCases(rows);
-    }).catch(() => { if (!signal.aborted) setCaseError(true); });
+      if (signal.aborted) return;
+      setCases(rows);
+      const requested = initialLink.current.caseId;
+      setLinkCase((current) => rows.some((row) => row.id === requested) ? requested : rows.some((row) => row.id === current) ? current : "");
+      initialLink.current.caseId = "";
+    }).catch(() => { if (!signal.aborted) setCaseError(true); })
+      .finally(() => { if (!signal.aborted) setCaseLoading(false); });
   }
 
-  useEffect(() => { if (online) loadCases(); }, [signal, online]);
+  useEffect(() => { if (online) loadCases(); else setCaseLoading(false); }, [signal, online]);
+
+  useEffect(() => {
+    if (!online) {
+      setLinkLoading(false);
+      return;
+    }
+    setLinkIncidents([]);
+    setLinkError(false);
+    setLinkLoading(Boolean(linkCase));
+    if (!linkCase) {
+      setLinkIncident("");
+      return;
+    }
+    const request = new AbortController();
+    const abort = () => request.abort();
+    signal.addEventListener("abort", abort, { once: true });
+    getChoices<IncidentChoice>(`/cases/${linkCase}/incidents`, request.signal).then((rows) => {
+      if (request.signal.aborted) return;
+      setLinkIncidents(rows);
+      const requested = initialLink.current.incidentId;
+      if (requested && !rows.some((row) => row.id === requested)) setLinkError(true);
+      setLinkIncident((current) => rows.some((row) => row.id === requested) ? requested :
+        rows.some((row) => row.id === current) ? current : "");
+      initialLink.current.incidentId = "";
+    }).catch(() => { if (!request.signal.aborted) setLinkError(true); })
+      .finally(() => { if (!request.signal.aborted) setLinkLoading(false); });
+    return () => { request.abort(); signal.removeEventListener("abort", abort); };
+  }, [linkCase, online, signal]);
 
   const item = items.find((row) => row.entry.id === selected);
   const query = search.trim().toLowerCase();
@@ -206,12 +258,14 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (addBusy || (Boolean(initialCaseId) && caseLoading) || linkLoading) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const id = crypto.randomUUID();
     let bytes: ArrayBuffer | undefined;
     setAddBusy(true);
     setUploadError("");
+    setCaptureNotice("");
     try {
       let mime: EvidenceMime;
       let filename: string;
@@ -228,12 +282,17 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
       }
       validateBytes(bytes, mime);
       signal.throwIfAborted();
+      const detectedCategory: Category = mime.startsWith("image/") ? "Screenshot" : mime === "text/plain" ? "Message" : "Document";
+      const title = String(data.get("title") ?? "").trim() || (source === "file" ? filename.slice(0, 120) : "Saved message");
+      const category = data.get("category");
       const details: Details = {
-        title: String(data.get("title")).trim(), description: String(data.get("description")).trim(),
-        category: data.get("category") as Category, capturedAt: data.get("captured")
+        title, description: String(data.get("description") ?? "").trim(),
+        category: categories.includes(category as Category) ? category as Category : detectedCategory, capturedAt: data.get("captured")
           ? new Date(String(data.get("captured"))).toISOString() : new Date().toISOString(),
         filename, mime, size: bytes.byteLength, hash: await sha256(bytes),
-        caseId: null, incidentId: null, sync: "local",
+        caseId: cases.some((row) => row.id === linkCase) ? linkCase : null,
+        incidentId: cases.some((row) => row.id === linkCase) && linkIncidents.some((row) => row.id === linkIncident) ? linkIncident : null,
+        sync: "local",
       };
       if (!details.title) throw new Error("Enter an evidence title.");
       const sealed = await seal(vaultKey, owner, id, "original", bytes, signal);
@@ -242,6 +301,10 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
       signal.throwIfAborted();
       setItems((current) => [{ entry, details }, ...current]);
       setSelected(id);
+      if (incidentFocus && details.incidentId !== incidentFocus) {
+        setParams((current) => { current.delete("incident"); return current; });
+      }
+      setCaptureNotice("Evidence saved and encrypted on this device.");
       form.reset();
       setAdding(false);
     } catch (failure) {
@@ -253,15 +316,19 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
   }
 
   return <>
-    <div className="vault-row vault-controls">
-      <button className="button" onClick={() => { setAdding(!adding); setUploadError(""); }}>{adding ? "Close add form" : "Add evidence"}</button>
+    <section className="panel phase-panel vault-capture-start">
+      <h2>Keep a copy of what happened</h2>
+      <p>Save a screenshot, message or document privately. Your original stays on this device.</p>
+      <button className="button" disabled={addBusy} onClick={() => { setAdding(!adding); setUploadError(""); }}>{adding ? "Close add form" : "Add evidence"}</button>
+      {captureNotice && <p role="status">{captureNotice}</p>}
+      <details className="vault-more-tools"><summary>More vault tools</summary>
+        <div className="vault-row vault-controls">
       <button className="soft-button" disabled={!online} onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
       <button className="soft-button" disabled={!online} onClick={() => setShowScanner(!showScanner)}>{showScanner ? "Close face-image scanner" : "Screen a vault face image"}</button>
       <button className="soft-button" onClick={() => setShowDraft(!showDraft)}>{showDraft ? "Close recovery draft" : "Open recovery draft"}</button>
-      <label>Search evidence<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-      <label>Category filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All categories</option>
-        {categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-    </div>
+        </div>
+      </details>
+    </section>
     {showDraft && <RecoveryDraft owner={owner} vaultKey={vaultKey} signal={signal} cases={cases} />}
     {online && (showScanner || showReport) && <Suspense fallback={<p role="status">Loading workspace…</p>}>
     {showScanner && <AdvancedWorkspace mode="image" vault={{ items, owner, vaultKey, signal }} />}
@@ -277,24 +344,44 @@ function Unlocked({ owner, vaultKey, signal, items, setItems }: VaultContext & {
           <option value="file">File attachment</option><option value="text">Enter text</option></select></label>
         {source === "file" ? <label>Evidence file<input name="file" type="file" accept=".png,.jpg,.jpeg,.pdf,.txt" required /></label> :
           <label>Evidence text<textarea name="text" maxLength={500_000} required /></label>}
-        <label>Evidence title<input name="title" maxLength={120} required /></label>
-        <label>Description<textarea name="description" maxLength={2000} /></label>
-        <label>Evidence category<select name="category">{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
-        <label>Collection time (optional)<input name="captured" type="datetime-local" /></label>
+        {source === "file" && <p>PNG, JPEG, PDF or text file, up to 20 MB.</p>}
+        <label>Evidence title<input name="title" maxLength={120} placeholder="Optional: give it a name" /></label>
+        <p>MEDUSA can choose a title and category for you.</p>
+        {linkCase && <p className="vault-privacy-note">Save with: <span data-user-content>{cases.find((row) => row.id === linkCase)?.title}</span>{linkIncident && <> / <span data-user-content>{linkIncidents.find((row) => row.id === linkIncident)?.title}</span></>}</p>}
+        {((initialCaseId && !linkCase) || linkError) && !caseLoading && <p role="status">Related records are unavailable. You can still save the evidence on this device.</p>}
+        <details><summary>Add details or link a situation (optional)</summary>
+          <div className="vault-optional-fields">
+            <label>Description<textarea name="description" maxLength={2000} /></label>
+            <label>Evidence category<select name="category"><option value="">Choose automatically</option>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+            <label>Collection time (optional)<input name="captured" type="datetime-local" /></label>
+            {online && <label>Save with a case<select value={linkCase} disabled={caseLoading || addBusy} onChange={(event) => { initialLink.current = { caseId: "", incidentId: "" }; setLinkCase(event.target.value); setLinkIncident(""); }}>
+              <option value="">Keep separate</option>{cases.map((row) => <option data-user-content key={row.id} value={row.id}>{row.title}</option>)}
+            </select></label>}
+            {linkCase && online && <label>Save with an incident<select value={linkIncident} disabled={linkLoading || addBusy} onChange={(event) => setLinkIncident(event.target.value)}>
+              <option value="">No incident</option>{linkIncidents.map((row) => <option data-user-content key={row.id} value={row.id}>{row.title}</option>)}
+            </select></label>}
+          </div>
+        </details>
         {uploadError && <p role="alert">{uploadError}</p>}
-        <button className="button" disabled={addBusy}>{addBusy ? "Encrypting…" : "Save evidence"}</button>
+        <button className="button" disabled={addBusy || (Boolean(initialCaseId) && caseLoading) || linkLoading}>{addBusy ? "Encrypting…" : "Save evidence"}</button>
       </form>
     </section>}
     <div className="phase-workspace vault-workspace">
       <section className="panel phase-panel">
         <h2>Saved on this device</h2>
+        {items.length > 0 && <details><summary>Search or filter evidence</summary><div className="vault-controls vault-row">
+      <label>Search evidence<input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+      <label>Category filter<select value={filter} onChange={(event) => setFilter(event.target.value)}><option value="">All categories</option>
+        {categories.map((category) => <option key={category}>{category}</option>)}</select></label>
+
+        </div></details>}
         {incidentFocus && <div className="vault-row" role="status">
           <p>Showing evidence linked to the selected incident.</p>
           <button className="soft-button" onClick={() => setParams((current) => { current.delete("incident"); return current; })}>Show all evidence</button>
         </div>}
         {!visible.length && <p>{items.length ? "No evidence matches." : "No evidence has been added."}</p>}
         <ul className="phase-list">{visible.map(({ entry, details }) => <li key={entry.id}>
-          <button className="soft-button" aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}>{details.title}</button>
+          <button className="soft-button" aria-pressed={selected === entry.id} onClick={() => setSelected(entry.id)}><span data-user-content>{details.title}</span></button>
           <small>{details.category} · {new Date(details.capturedAt).toLocaleString()}</small>
         </li>)}</ul>
       </section>
@@ -387,7 +474,7 @@ function EvidenceDetail({
   function verify() {
     void run(async () => {
       await openOriginal(owner, vaultKey, item, signal);
-      if (details.sync === "local" || !navigator.onLine) { setNotice("Local SHA-256 verified."); return; }
+      if (details.sync === "local" || !navigator.onLine) { setNotice("Local SHA-256 verified. The saved file matches the recorded fingerprint."); return; }
       try {
         setNotice(await verifyMetadata(item, signal) ? "Local and server SHA-256 verified." : "The server digest does not match. The local digest was verified.");
       } catch (failure) {
@@ -468,9 +555,9 @@ function EvidenceDetail({
 
   return <div className="vault-detail">
     <section className="panel phase-panel">
-      <h2>{details.title}</h2>
-      <p>{details.description}</p>
-      <p>{details.mime} · {details.size.toLocaleString()} bytes</p>
+      <h2 data-user-content>{details.title}</h2>
+      {details.description && <p data-user-content>{details.description}</p>}
+      <p>{details.category} / {Math.max(1, Math.ceil(details.size / 1024)).toLocaleString()} KB</p>
       <p>{details.caseId ? `Case: ${linkedCase?.title ?? "Unavailable or deleted"}` : "No case linked"}{details.incidentId ? " · Incident linked" : ""}</p>
       <p>{details.sync === "local" ? "Stored locally" : details.sync === "pending" ? "Metadata sync incomplete. Retry or remove server metadata." : "Metadata last synchronized"}</p>
       {caseError && <p role="status">Cases are unavailable. Local evidence is still accessible. <button className="soft-button" onClick={reloadCases}>Retry cases</button></p>}
@@ -527,7 +614,7 @@ function EvidenceDetail({
     </section>
     {original && <SafeShare original={original} signal={signal} onClose={() => setOriginal(null)} />}
     {analysisExcerpt !== null && <DetectionWorkspace initialExcerpt={analysisExcerpt}
-      initialCaseId={details.caseId ?? ""} vaultSignal={signal} onClose={() => setAnalysisExcerpt(null)} />}
+      initialCaseId={details.caseId ?? ""} initialIncidentId={details.incidentId ?? ""} vaultSignal={signal} onClose={() => setAnalysisExcerpt(null)} />}
   </div>;
 }
 

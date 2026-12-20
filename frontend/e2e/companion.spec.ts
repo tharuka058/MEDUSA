@@ -3,6 +3,33 @@ import AxeBuilder from "@axe-core/playwright";
 
 test.use({ serviceWorkers: "block" });
 
+test("navigation releases the dashboard after reselecting it or resizing", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await mockPlatform(page);
+  await page.goto("/app");
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  await menu.click();
+  await page.locator("#workspace-navigation").getByRole("link", { name: "Dashboard", exact: true }).click();
+  await expect(menu).toBeVisible();
+  await menu.click();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  await expect(page.locator("main")).not.toHaveAttribute("inert");
+});
+
+test("keeps the companion launcher clear of the top bar at tablet width", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 782 });
+  await mockPlatform(page);
+  await page.goto("/app");
+  const launcher = page.getByRole("button", { name: "Ask MEDUSA", exact: true });
+  await expect(launcher).toHaveCSS("position", "fixed");
+  const launcherBox = await launcher.boundingBox();
+  const topbarBox = await page.locator(".topbar").boundingBox();
+  expect(launcherBox).not.toBeNull();
+  expect(topbarBox).not.toBeNull();
+  expect(launcherBox!.y).toBeGreaterThan(topbarBox!.y + topbarBox!.height);
+});
+
 async function mockPlatform(page: import("@playwright/test").Page, ai = false) {
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   await page.route("**/api/v1/**", async (route) => {

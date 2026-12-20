@@ -66,6 +66,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await page.getByLabel("Image to inspect").setInputFiles({ name: "fictional.png", mimeType: "image/png", buffer: tagged });
     await expect(page.getByText(/PNG text metadata may contain/)).toBeVisible();
     await page.getByRole("button", { name: "Open image in SafeShare" }).click();
+    await page.getByText("Precise redaction (optional)", { exact: true }).click();
     await page.getByLabel("X (px)", { exact: true }).fill("0");
     await page.getByLabel("Y (px)", { exact: true }).fill("0");
     await page.getByLabel("Width (px)", { exact: true }).fill("5");
@@ -113,7 +114,10 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await expect(page.getByText("Exposure record saved.")).toBeVisible();
     await page.getByRole("link", { name: "Prepare a takedown draft" }).click();
     await expect(page.getByRole("combobox", { name: "Report template" })).toHaveValue("private_disclosure");
+    await page.getByRole("button", { name: "Continue to incidents" }).click();
     await page.getByRole("checkbox", { name: /Fictional post observation/ }).check();
+    await page.getByRole("button", { name: "Continue to extra details" }).click();
+    await page.getByRole("button", { name: "Continue to personal statement" }).click();
     await page.getByRole("button", { name: "Generate report preview" }).click();
     await expect(page.getByRole("heading", { name: "Sharing private information without consent" })).toBeVisible();
 

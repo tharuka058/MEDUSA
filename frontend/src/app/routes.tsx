@@ -232,7 +232,15 @@ function AppShell() {
     restoreMenuFocus.current = true;
     setOpen(false);
   }
-  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => setOpen(false), [location.key]);
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 820px)");
+    const closeOnDesktop = () => {
+      if (!mobile.matches) setOpen(false);
+    };
+    mobile.addEventListener("change", closeOnDesktop);
+    return () => mobile.removeEventListener("change", closeOnDesktop);
+  }, []);
   useLayoutEffect(() => {
     if (!open && restoreMenuFocus.current) {
       restoreMenuFocus.current = false;
@@ -279,6 +287,7 @@ function AppShell() {
           <Link className="icon-button notification" aria-label="Safety alerts" to="/app/attack-chain#safety-alerts"><Icon name="bell"/></Link>
           <span className="avatar" aria-label="Profile initials">{auth.user?.avatar_initials}</span>
           <button className="soft-button phase-signout" disabled={signingOut} onClick={() => void signOut()}>{signingOut ? "Signing out..." : "Sign out"}</button>
+          <Companion language={language} />
         </div>
       </header>
       {signOutError && <p className="phase-error page" role="alert">{signOutError}</p>}
@@ -287,9 +296,13 @@ function AppShell() {
       {online || localPaths.includes(location.pathname) ? <Outlet/> :
         <section className="page"><h1>You're offline</h1>
           <p>This page needs an internet connection. Your Evidence Vault still works on this device.</p><Link className="button" to="/app/vault">Open Evidence Vault</Link></section>}
-      <Companion language={language} />
     </main>
   </div>;
+}
+
+function AuthRoute({ mode }: { mode: "login" | "register" }) {
+  const { language, setLanguage } = usePreferences();
+  return <AuthPage key={mode} mode={mode} language={language} setLanguage={setLanguage} />;
 }
 
 function OfflineRoute() {
@@ -337,7 +350,7 @@ function Landing() {
     <section id="safety" className="landing-section">
       <div className="section-heading"><span>One safe space</span><h2>See the <em>whole picture.</em></h2><p>MEDUSA brings your safety tools together. Each step is clear and easy to follow.</p></div>
       <div className="preview-grid">
-        <article className="preview-card detection-preview"><div className="card-kicker"><span><Icon name="scan"/></span>AI Detection Centre</div><h3>Know what’s real.<br/>Know what to do.</h3><div className="scan-line"/><div className="mini-result"><span className="status safe"><Icon name="spark" size={14}/></span><div><strong>Example result</strong><small>Analysis interface preview</small></div><b>Demo</b></div></article>
+        <article className="preview-card detection-preview"><div className="card-kicker"><span><Icon name="scan"/></span>AI Detection Centre</div><h3>Review the signs.<br/>Choose your next step.</h3><div className="scan-line"/><div className="mini-result"><span className="status safe"><Icon name="spark" size={14}/></span><div><strong>Example result</strong><small>Analysis interface preview</small></div><b>Demo</b></div></article>
         <article className="preview-card chain-preview"><div className="card-kicker"><span><Icon name="network"/></span>Attack-Chain Intelligence</div><h3>See the pattern,<br/>not just the incident.</h3><div className="mini-nodes"><i/><i/><i/><i/><svg viewBox="0 0 300 90"><path d="M20 45C75 5 95 75 150 45s70-35 130 0"/></svg></div></article>
         <article className="preview-card support-preview"><div className="card-kicker"><span><Icon name="heart"/></span>Recovery Centre</div><h3>You don’t have to<br/>navigate it alone.</h3><div className="support-pills"><span>Personal safety plan</span><span>Trauma-informed support</span><span>Legal guidance</span></div></article>
       </div>
@@ -351,8 +364,11 @@ function PageHeader({ eyebrow, title, text, actions }: { eyebrow?: string; title
 }
 
 function Detection() {
+  const location = useLocation();
+  const caseId = typeof location.state?.caseId === "string" ? location.state.caseId : "";
+  const incidentId = typeof location.state?.incidentId === "string" ? location.state.incidentId : "";
   return <div className="page">
-    <DetectionWorkspace />
+    <DetectionWorkspace key={location.key} initialCaseId={caseId} initialIncidentId={incidentId} />
     <p className="page-next">Have a longer chat to look at? <Link to="/app/module/conversation-patterns">Check a whole conversation</Link></p>
   </div>;
 }
@@ -398,8 +414,8 @@ export const router = createBrowserRouter([
     children: [
       { path: "/", Component: Landing },
       { path: "/offline", Component: OfflineRoute },
-      { path: "/login", element: <AuthPage key="login" mode="login" /> },
-      { path: "/register", element: <AuthPage key="register" mode="register" /> },
+      { path: "/login", element: <AuthRoute mode="login" /> },
+      { path: "/register", element: <AuthRoute mode="register" /> },
       { path: "/forgot-password", Component: ForgotPasswordPage },
       { path: "/reset-password", Component: ResetPasswordPage },
       { path: "/app", element: <Protected><PrivacyProvider><AppShell /></PrivacyProvider></Protected>, children: [

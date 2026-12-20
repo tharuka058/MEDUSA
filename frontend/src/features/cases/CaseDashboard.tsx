@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, useAuth } from "../auth/session";
+import { QuickRecordForm } from "../incidents/QuickRecordForm";
 
-type Case = { id: string; title: string; case_code: string };
+type Case = { id: string; title: string; case_code: string; storage_mode: string };
 type Incident = { id: string; title: string; incident_type: string; platform: string | null };
 type Page<T> = { items: T[]; pagination: { next_cursor: string | null } };
 type DashboardSummary = {
@@ -26,6 +27,10 @@ export function CaseDashboard() {
   const [revision, setRevision] = useState(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [summaryError, setSummaryError] = useState(false);
+  const [caseLoadError, setCaseLoadError] = useState(false);
+  const [caseReload, setCaseReload] = useState(0);
+  const [saved, setSaved] = useState("");
+  const [incidentReload, setIncidentReload] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
@@ -37,28 +42,41 @@ export function CaseDashboard() {
 
   useEffect(() => {
     const controller = new AbortController();
+    setLoading(true);
+    setCaseLoadError(false);
+    setNotice("");
     api<Page<Case>>("/cases", { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
       setCases(result.items);
       setCaseCursor(result.pagination.next_cursor);
       setSelected(result.items[0] ?? null);
     }).catch((error) => {
-      if (!controller.signal.aborted) setNotice(message(error));
+      if (!controller.signal.aborted) {
+        setCaseLoadError(true);
+        setNotice(message(error));
+      }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false);
     });
     return () => controller.abort();
-  }, []);
+  }, [caseReload]);
 
   async function createCase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const title = String(new FormData(form).get("title")).trim();
+    setSaved("");
+    if (!title) {
+      setNotice("Enter a short title for your case.");
+      return;
+    }
     setBusy(true);
     setNotice("");
     try {
       const item = await api<Case>("/cases", { method: "POST", body: JSON.stringify({ title }) });
       setCases((previous) => [item, ...previous]);
       setSelected(item);
+      setSaved("Case saved. You can add what happened when you are ready.");
       setRevision((current) => current + 1);
       form.reset();
     } catch (error) {
@@ -94,8 +112,15 @@ export function CaseDashboard() {
     </section>;
 
   return <div className="page">
-    <header className="phase-heading"><span className="page-eyebrow">Your dashboard</span><h1>Welcome, {user?.display_alias}</h1>
-      <p>This is your private space. Take things one step at a time. You can stop and come back whenever you need.</p></header>
+    <header className="phase-heading"><span className="page-eyebrow">Your dashboard</span><h1>Welcome, <span data-user-content>{user?.display_alias}</span></h1>
+      <p>Take things one step at a time. You can stop and come back whenever you need.</p></header>
+    <QuickRecordForm cases={cases} loading={loading} caseLoadError={caseLoadError} disabled={busy}
+      onBusyChange={setBusy} onSaved={(item) => {
+        setCases((previous) => [item.case, ...previous.filter((entry) => entry.id !== item.case.id)]);
+        setSelected(item.case);
+        setIncidentReload((current) => current + 1);
+        setRevision((current) => current + 1);
+      }} />
     <nav className="next-steps" aria-label="What would you like to do?">
       <h2>What would you like to do?</h2>
       <ul>
@@ -108,20 +133,24 @@ export function CaseDashboard() {
     <div className="phase-workspace">
       <section className="panel phase-panel" id="cases">
         <h2>Your cases</h2>
-        <p>A case keeps everything about one situation together. Only you can see it.</p>
+        <p>A case keeps information about one situation together. Use a short title and leave out identifying details if you prefer.</p>
+        <details className="case-create-details"><summary>Create a case separately</summary>
         <form className="phase-form" onSubmit={createCase}>
           <label>Case title<input name="title" required maxLength={160} placeholder="For example: Messages from a stranger" /></label>
-          <button className={cases.length || selected ? "soft-button" : "button"} disabled={busy || loading}>{busy ? "Saving…" : "Create case"}</button>
+          <button className={cases.length || selected ? "soft-button" : "button"} disabled={busy || loading || caseLoadError}>{busy ? "Saving…" : "Create case"}</button>
         </form>
+        </details>
         {loading && <p role="status">Loading cases…</p>}
         {notice && <p className="phase-error" role="alert">{notice}</p>}
-        {!loading && cases.length === 0 && !notice && <p className="empty-state">You have no cases yet. Give your first case a short title above to get started.</p>}
+        {caseLoadError && <button className="soft-button" onClick={() => setCaseReload((current) => current + 1)}>Try again</button>}
+        {saved && <p role="status">{saved}</p>}
+        {!loading && cases.length === 0 && !notice && <p className="empty-state">Your saved situations will appear here after you record what happened.</p>}
         <ul className="phase-list">{cases.map((item) => <li key={item.id}>
           <button className="soft-button" aria-pressed={selected?.id === item.id} onClick={() => setSelected(item)}><span data-user-content>{item.title}</span></button>
         </li>)}</ul>
         {caseCursor && <button className="soft-button" disabled={busy} onClick={() => void loadMoreCases()}>Load more cases</button>}
       </section>
-      {selected ? <IncidentPanel key={selected.id} item={selected} onChanged={() => setRevision((current) => current + 1)} />
+      {selected ? <IncidentPanel key={`${selected.id}:${incidentReload}`} item={selected} onChanged={() => setRevision((current) => current + 1)} />
         : !loading && cases.length > 0 && <section className="panel phase-panel"><h2>Choose a case</h2><p>Select a case on the left to add what happened.</p></section>}
     </div>
     {totals}
@@ -189,7 +218,7 @@ function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void 
   return <section className="panel phase-panel">
     <span className="page-eyebrow">Selected case</span>
     <h2 data-user-content>{item.title}</h2>
-    <p>Add each thing that happened as its own incident. Short notes are fine.</p>
+    <p>Add each thing that happened as its own incident. Short titles are fine. Leave the date blank if you are unsure.</p>
     <form className="phase-form" onSubmit={addIncident}>
       <label>Incident title<input name="title" required maxLength={180} /></label>
       <label>Incident type<select name="type">

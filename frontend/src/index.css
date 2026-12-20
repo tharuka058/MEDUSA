@@ -2327,6 +2327,18 @@ html {
   padding: 24px;
 }
 
+.password-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: 6px;
+}
+.password-entry .soft-button {
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.password-entry input::-ms-reveal { display: none; }
+
 .auth-panel {
   width: min(100%, 460px);
   padding: clamp(20px, 5vw, 42px);
@@ -2474,6 +2486,29 @@ html {
 .vault-page .vault-banner button {
   position: relative;
   flex-shrink: 0;
+}
+
+.vault-capture-start {
+  margin-block: 16px;
+  border-left: 4px solid var(--color-primary);
+}
+
+.vault-capture-start > * + * {
+  margin-top: 12px;
+}
+
+.vault-privacy-note {
+  padding: 12px;
+  background: var(--baby);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+}
+
+.vault-optional-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
 }
 
 .vault-access {
@@ -2757,14 +2792,200 @@ html {
   margin-top: 10px;
 }
 
+.analysis-record-form {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.analysis-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.analysis-saving {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+  background: var(--baby);
+  overflow-wrap: anywhere;
+}
+
+.analysis-saving p {
+  margin: 0;
+}
+
+.analysis-settings-fields {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.analysis-panel textarea {
+  min-height: 7rem;
+}
+
+.analysis-actions {
+  align-items: center;
+}
+
+.analysis-panel [aria-label="Analysis results"] h2 {
+  scroll-margin-top: 100px;
+}
+
 .analysis-finding {
-  padding-block: 10px;
-  border-block-end: 1px solid var(--border);
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  display: grid;
+  gap: 10px;
+}
+
+.analysis-finding h3,
+.analysis-finding p,
+.analysis-finding blockquote {
+  margin: 0;
 }
 
 .analysis-finding blockquote {
+  padding: 10px 12px;
+  background: var(--baby);
+  border-left: 3px solid var(--color-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.analysis-finding mark {
+  color: #422619;
+  background: #f7e6b9;
+  border-radius: 3px;
+}
+
+.analysis-context-check {
+  padding: clamp(14px, 3vw, 20px);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--baby);
+}
+
+.analysis-context-check > * + * {
+  margin-top: 12px;
+}
+
+.analysis-context-question {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.analysis-context-question legend {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.analysis-context-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.analysis-context-support {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.analysis-review {
+  display: grid;
+  gap: 10px;
+}
+
+.analysis-review label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.analysis-review select {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+.chain-progress {
+  display: grid;
+  gap: 8px;
+}
+
+.chain-progress p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.chain-progress h2 {
+  margin: 4px 0 0;
+  scroll-margin-top: 100px;
+}
+
+.chain-progress progress {
+  width: 100%;
+  height: 8px;
+  accent-color: #a32d60;
+}
+
+.chain-current-situation {
+  overflow-wrap: anywhere;
+}
+
+.chain-step-actions {
+  padding-top: 12px;
+}
+
+.chain-situation {
+  display: grid;
+  gap: 12px;
+}
+
+.chain-situation label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.chain-situation-count {
+  border-radius: var(--radius-md);
+  background: var(--baby);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+}
+
+.chain-record-list {
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+.chain-manual-connect > * + * {
+  margin-top: 12px;
+}
+
+.chain-situation-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+#connection-details {
+  scroll-margin-top: 100px;
 }
 
 .attack-workspace {
@@ -2832,6 +3053,27 @@ html {
   display: grid;
   gap: 1rem;
   min-width: 0;
+}
+
+.reporting-workspace details,
+.report-preview-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.reporting-workspace details > :not(summary) {
+  margin-top: .75rem;
+}
+
+.reporting-workspace details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.report-preview-card .dossier-content > * + * {
+  margin-top: .75rem;
 }
 
 .reporting-workspace fieldset {
@@ -2921,6 +3163,51 @@ html {
 
 .incident-log-filters {
   margin-bottom: 20px;
+  padding: 0;
+}
+
+.incident-log-filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: clamp(16px, 3vw, 28px);
+  cursor: pointer;
+  list-style: none;
+}
+
+.incident-log-filter-summary::-webkit-details-marker {
+  display: none;
+}
+
+.incident-log-filter-summary h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.incident-log-filter-summary::after {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform .15s ease;
+}
+
+.incident-log-filters[open] > .incident-log-filter-summary::after {
+  transform: rotate(225deg);
+}
+
+.incident-log-filter-summary:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+.incident-log-filter-content {
+  padding: 0 clamp(16px, 3vw, 28px) clamp(16px, 3vw, 28px);
 }
 
 .incident-log-filter-grid {
@@ -2934,11 +3221,15 @@ html {
 .incident-log-review {
   display: grid;
   gap: 6px;
+  min-width: 0;
   font-weight: 600;
 }
 
 .incident-log-filter-grid :is(input, select),
 .incident-log-review select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   max-width: 100%;
   padding: 8px;
   border: 1px solid var(--border);
@@ -3234,10 +3525,6 @@ html {
 }
 
 .companion-launcher {
-  position: fixed;
-  z-index: 20;
-  right: 24px;
-  bottom: 22px;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -3481,11 +3768,6 @@ html {
 }
 
 @media(max-width: 560px) {
-  .companion-launcher {
-    right: 14px;
-    bottom: 14px;
-    padding: 12px 18px;
-  }
   .companion-dialog {
     margin: auto;
     width: calc(100vw - 16px);
@@ -3512,6 +3794,19 @@ html {
   }
   .companion-header h2 {
     font-size: var(--text-md);
+  }
+}
+
+@media (max-width: 820px) {
+  .topbar {
+    backdrop-filter: none;
+  }
+
+  .companion-launcher {
+    position: fixed;
+    z-index: 20;
+    right: 24px;
+    bottom: 22px;
   }
 }
 
@@ -3802,6 +4097,8 @@ label:has(> input[type="radio"]) {
 /* On phones the assistant button becomes a small round button so it covers less of the form */
 @media (max-width: 560px) {
   .companion-launcher {
+    right: 14px;
+    bottom: 14px;
     width: 52px;
     height: 52px;
     min-height: 52px;
@@ -3817,6 +4114,34 @@ label:has(> input[type="radio"]) {
     clip: rect(0,0,0,0);
     white-space: nowrap;
   }
+}
+
+/* Dashboard quick record */
+.dashboard-quick-record {
+  margin-bottom: var(--space-5);
+  border-left: 4px solid var(--color-primary);
+}
+
+.quick-record-details {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.quick-record-hint {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.quick-record-success {
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--baby);
+}
+
+.case-create-details > form {
+  margin-top: 12px;
 }
 
 /* Dashboard: next-step cards */
@@ -3977,9 +4302,10 @@ label:has(> input[type="radio"]) {
   }
 }
 
-/* Keep page content clear of the floating "Ask MEDUSA" button */
-.app-main {
-  padding-bottom: 96px;
+@media (max-width: 820px) {
+  .app-main {
+    padding-bottom: 96px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

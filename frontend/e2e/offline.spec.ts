@@ -48,6 +48,7 @@ test("keeps a private vault in its signed-in tab and stores only an allowlisted 
     await page.getByLabel("Vault passphrase", { exact: true }).fill(vaultPassword);
     await page.getByLabel("Confirm vault passphrase").fill(vaultPassword);
     await page.getByRole("button", { name: "Create vault" }).click();
+    await page.getByText("More vault tools", { exact: true }).click();
     await page.getByRole("button", { name: "Open recovery draft" }).click();
     await page.getByRole("combobox", { name: "Draft case" }).selectOption(id);
     await expect(page.getByText("Current case plan loaded for drafting.")).toBeVisible();
@@ -68,6 +69,7 @@ test("keeps a private vault in its signed-in tab and stores only an allowlisted 
     await page.getByRole("button", { name: "Fictional offline item" }).click();
     await page.getByRole("button", { name: "Verify integrity" }).click();
     await expect(page.getByText("Local SHA-256 verified.")).toBeVisible();
+    await page.getByText("More vault tools", { exact: true }).click();
     await page.getByRole("button", { name: "Open recovery draft" }).click();
     await expect(page.getByLabel("Draft next step")).toHaveValue("Fictional private offline recovery");
     const audit = await page.evaluate(async () => {

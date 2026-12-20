@@ -8,6 +8,44 @@ const headers = { Origin: origin, "X-MEDUSA-CSRF": "1" };
 
 test.setTimeout(120_000);
 
+test("records a short incident directly from the incident log", async ({ page, context }) => {
+  const user = { email: `medusa-e2e-${randomUUID()}@example.org`, password: randomUUID(), display_alias: "Fictional Tester" };
+  const registered = await registerFixture(context.request, `${api}/auth/register`, { headers, data: user });
+  expect(registered.status()).toBe(201);
+  const token = (await registered.json()).access_token as string;
+  try {
+    await page.goto("/app");
+    await expect(page.getByRole("heading", { name: "Welcome, Fictional Tester" })).toBeVisible();
+    await page.getByRole("link", { name: "Incident Log" }).click();
+    await expect(page.getByRole("heading", { name: "Incident Log", level: 1 })).toBeVisible();
+    await expect(page.locator(".topbar-tools .companion-launcher")).toHaveCSS("position", "static");
+    await page.getByLabel("What happened?").fill("Fictional unwanted messages");
+    await page.getByText("Add details (optional)").click();
+    await page.getByLabel("What kind of incident?").selectOption("harassment");
+    await page.getByLabel("Where did it happen? (optional)").fill("Fictional social platform");
+    await page.getByRole("button", { name: "Save what happened" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Saved. You can return to this record anytime." })).toBeVisible();
+    await expect(page.locator(".incident-log-item h3")).toHaveText(["Fictional unwanted messages"]);
+    await expect(page.locator(".incident-log-item").getByText("Case: Fictional unwanted messages")).toBeVisible();
+    await expect(page.locator(".incident-log-item").getByText("Fictional social platform")).toBeVisible();
+    await expect(page.locator(".incident-log-item").getByText("Harassment")).toBeVisible();
+    await page.getByRole("button", { name: "Edit incident" }).click();
+    await page.getByRole("button", { name: "Delete incident", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete this incident?" }).getByRole("button", { name: "Cancel" }).click();
+    await expect(page.locator(".incident-log-item h3")).toHaveText(["Fictional unwanted messages"]);
+    await page.getByRole("button", { name: "Delete incident", exact: true }).click();
+    await page.getByRole("dialog", { name: "Delete this incident?" }).getByRole("button", { name: "Delete incident" }).click();
+    await expect(page.getByText("No incidents recorded yet.")).toBeVisible();
+  } finally {
+    const fresh = await context.request.post(`${api}/auth/login`, { headers, data: { email: user.email, password: user.password } });
+    expect(fresh.status()).toBe(200);
+    const deletion = await context.request.delete(`${api}/users/me`, {
+      headers: { Authorization: `Bearer ${(await fresh.json()).access_token}` }, data: { password: user.password },
+    });
+    expect(deletion.status()).toBe(204);
+  }
+});
+
 async function seed(request: APIRequestContext, token: string) {
   const auth = { Authorization: `Bearer ${token}` };
   const cases: string[] = [];
@@ -41,13 +79,41 @@ test("lists incidents across cases, filters them and links into the graph and va
 
     await page.getByRole("link", { name: "Incident Log" }).click();
     await expect(page.getByRole("heading", { name: "Incident Log", level: 1 })).toBeVisible();
+    const filterPanel = page.locator(".incident-log-filters");
+    await expect(filterPanel.getByLabel("Case")).toBeHidden();
+    await filterPanel.getByText("Filter incidents").click();
+    await expect(filterPanel.getByLabel("Case")).toBeVisible();
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    const filterBoxes = await filterPanel.locator(".incident-log-filter-grid :is(input, select)").evaluateAll((controls) =>
+      controls.map((control) => {
+        const { left, right, top, bottom } = control.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    for (let first = 0; first < filterBoxes.length; first += 1) {
+      for (let second = first + 1; second < filterBoxes.length; second += 1) {
+        const a = filterBoxes[first];
+        const b = filterBoxes[second];
+        expect(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top).toBe(true);
+      }
+    }
     const titles = page.locator(".incident-log-item h3");
     await expect(titles).toHaveText(["Fictional repeated calls", "Fictional copied profile", "Fictional first message"]);
+    await page.getByLabel("Find an incident").fill("copied");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(titles).toHaveText(["Fictional copied profile"]);
+    const match = page.locator(".incident-log-item", { hasText: "Fictional copied profile" });
+    await match.getByRole("button", { name: "Edit incident" }).click();
+    await match.getByLabel("Platform (optional)").fill("Fictional chat");
+    await match.getByRole("button", { name: "Save changes" }).click();
+    await expect(match.getByText("Fictional chat", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Clear search" }).click();
+    await expect(titles).toHaveCount(3);
 
     await page.getByLabel("Order").selectOption("oldest");
     await expect(titles.first()).toHaveText("Fictional first message");
 
-    await page.getByLabel("Case").selectOption(schoolCase);
+    await filterPanel.getByLabel("Case").selectOption(schoolCase);
     await expect(titles).toHaveText(["Fictional first message", "Fictional repeated calls"]);
 
     await page.getByRole("button", { name: "Clear filters" }).click();
@@ -65,7 +131,7 @@ test("lists incidents across cases, filters them and links into the graph and va
     const first = page.locator(".incident-log-item", { hasText: "Fictional first message" });
     await first.getByLabel("Review state").selectOption("reviewed");
     await expect(page.getByRole("status").filter({ hasText: "Review state saved." })).toBeVisible();
-    await page.locator(".incident-log-filters").getByLabel("Review state").selectOption("reviewed");
+    await filterPanel.getByLabel("Review state").selectOption("reviewed");
     await expect(titles).toHaveText(["Fictional first message"]);
 
     await first.getByRole("link", { name: "See connections" }).click();

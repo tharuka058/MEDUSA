@@ -33,9 +33,9 @@ export function ForgotPasswordPage() {
       <h1>Choose a new password</h1>
       {sent ? <>
         <p role="status" className="reset-sent">{sent}</p>
-        <p>The link works once and expires soon. If the inbox may be read by someone else, delete the message after use.</p>
+        <p>The link works once and expires soon. If someone else can access your inbox, consider whether receiving a reset email is safe for you.</p>
       </> : <form className="phase-form" onSubmit={submit}>
-        <p>Enter the email you use for MEDUSA. We will send a single-use link to choose a new password.</p>
+        <p>Enter the email you use for MEDUSA to request a single-use password reset link. Use an inbox only you can access if possible.</p>
         <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
         {notice && <p role="alert" className="phase-error">{notice}</p>}
         <button className="button full" disabled={busy}>{busy ? "Please wait…" : "Send reset link"}</button>

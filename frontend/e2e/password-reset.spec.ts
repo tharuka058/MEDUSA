@@ -9,6 +9,7 @@ const origin = process.env.MEDUSA_E2E_FRONTEND || "http://localhost:5173";
 const headers = { Origin: origin, "X-MEDUSA-CSRF": "1" };
 // Set only when the backend runs with MAIL_PROVIDER=file and its outbox is mounted here.
 const outbox = process.env.MEDUSA_E2E_MAIL_DIR;
+const acceptedMessage = /^(If an account uses that email, a reset link may arrive shortly\. Check your inbox and spam folder\.|Local test mode: no email is sent\. If the account exists, the reset link is available in the local developer output\.)$/;
 
 test.setTimeout(120_000);
 
@@ -19,7 +20,7 @@ test("asks for a reset without revealing accounts and rejects a bad link", async
   await expect(page.getByText("does not unlock the Evidence Vault", { exact: false })).toBeVisible();
   await page.getByLabel("Email").fill(`medusa-e2e-nobody-${randomUUID()}@example.org`);
   await page.getByRole("button", { name: "Send reset link" }).click();
-  await expect(page.getByRole("status")).toHaveText("If an account uses that email, a link to choose a new password is on its way.");
+  await expect(page.getByRole("status")).toHaveText(acceptedMessage);
 
   await page.goto("/reset-password");
   await expect(page.getByRole("alert")).toHaveText("This reset link is invalid, already used or expired. Request a new one.");
@@ -68,7 +69,7 @@ test("changes the password from an emailed link and signs out every session", as
     await page.goto("/forgot-password");
     await page.getByLabel("Email").fill(user.email);
     await page.getByRole("button", { name: "Send reset link" }).click();
-    await expect(page.getByRole("status")).toHaveText("If an account uses that email, a link to choose a new password is on its way.");
+    await expect(page.getByRole("status")).toHaveText(acceptedMessage);
 
     const link = await waitForLink(user.email);
     await page.goto(link);

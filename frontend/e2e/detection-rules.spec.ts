@@ -20,9 +20,10 @@ test("flags indirect and code-switched threats but not a quoted film line", asyn
     });
     expect(created.status()).toBe(201);
     await page.goto("/app/detection");
+    await page.getByText("Change saving or language (optional)", { exact: true }).click();
     await page.getByRole("combobox", { name: "Analysis case" }).selectOption({ label: "Fictional rules case" });
-    const excerpt = page.getByRole("textbox", { name: "Text excerpt" });
-    const analyze = page.getByRole("button", { name: "Analyze with local rules" });
+    const excerpt = page.getByRole("textbox", { name: "Message to check" });
+    const analyze = page.getByRole("button", { name: "Check message" });
 
     await excerpt.fill("Better watch your back after school.");
     await analyze.click();
