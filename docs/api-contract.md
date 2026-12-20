@@ -90,7 +90,7 @@ Registration, login, refresh, and logout require an exact allowed browser `Origi
 
 **Password reset.** Both endpoints require the allowed `Origin` and `X-MEDUSA-CSRF: 1`.
 
-- **Request.** `request` takes `{"email", "language": "en"|"si"|"ta"}`. It always returns `202 {"status": "accepted", "message": "If an account uses that email, a link to choose a new password is on its way."}`, whether or not the account exists, and whether or not the per-account hourly cap of 3 was reached.
+- **Request.** `request` takes `{"email", "language": "en"|"si"|"ta"}`. With email delivery configured, it returns `202` with status `accepted` and a neutral message asking the user to check their inbox and spam folder, regardless of account existence or the per-account hourly cap. Console and file providers return the same neutral development-mode message for every account and explain that no email is sent. A disabled provider returns `503 RESET_UNAVAILABLE` before looking up the account.
 - **Token.** The token is 256 bits from `secrets.token_urlsafe(32)` and is sent only in the email link `{PUBLIC_APP_URL}/reset-password#token=…`. It sits in the fragment, so it never reaches server logs or `Referer`. The page removes it from the address bar as soon as it is read. Only its SHA-256 digest is stored, in `password_reset_tokens`.
 - **Lifetime.** A token expires after `PASSWORD_RESET_TTL_MINUTES` (default 30). The database constraint caps this at 60. A newer request supersedes older unused tokens.
 - **Confirm.** `confirm` takes `{"token", "password"}`. The password follows the registration policy of 12–128 characters, not a common phrase. On success it returns 204, clears the refresh cookie, marks the token used and revokes every session of the account.
@@ -132,6 +132,8 @@ Registration, login, refresh, and logout require an exact allowed browser `Origi
 | `DELETE` | `/api/v1/users/me` | Bearer + Password Re-verify | Hard delete user account and cascade all server metadata |
 
 Account deletion takes `{"password":"…"}` as JSON and returns 204 on success.
+
+The dashboard also supports `POST /api/v1/incidents/quick-record` for an authenticated account. Send a short `title` (1–160 characters), optional owned `case_id`, and optional `incident_type` (defaults to `other`), platform and incident fields. Without a case ID, the endpoint creates a device-only case with the same title and the incident in one transaction. It returns `201` with the case and incident records. Other users' cases return `404`.
 
 ### 2.4 Consent Management (`/consent`)
 | Method | Endpoint | Auth | Purpose |
@@ -176,7 +178,7 @@ Case deletion takes `{"confirmation":"delete"}` as JSON. Phase 1 persists case a
 | `GET` | `/api/v1/cases/{case_id}/incidents/{incident_id}/evidence` | Bearer (Owner) | List linked evidence metadata |
 | `GET` | `/api/v1/incidents` | Bearer (Owner) | Cross-case Incident Log (see below) |
 
-`GET /api/v1/incidents` returns the caller's incidents across all of their cases in chronological order. The timeline time is `occurred_at`, or `created_at` when no date was recorded (`dated: false`). Optional filters: `case_id`, `incident_type`, `review_status` (`open`, `reviewed`, `included_in_report`), `occurred_from` and `occurred_to` (timezone-aware ISO 8601, inclusive, applied to the timeline time), and `order` (`newest` default, or `oldest`). Standard `limit`/`cursor` pagination applies. Each item adds `case_title`, `case_code`, `timeline_at`, `linked_evidence` (count of synced `incident_evidence_links`) and `relationships.{confirmed,suggested}` (active attack-chain edges touching the incident). The response also lists the caller's distinct `incident_types` for filter menus. A `case_id` the caller does not own returns 404, not an empty list. An inverted date range or an invalid filter returns 400 without echoing the value. Local vault links are never sent to the server, so the count only covers synced metadata.
+`GET /api/v1/incidents` returns the caller's incidents across all of their cases in chronological order. The timeline time is `occurred_at`, or `created_at` when no date was recorded (`dated: false`). Optional filters: `search` (up to 120 characters, literal case-insensitive title, case title or platform), `case_id`, `incident_type`, `review_status` (`open`, `reviewed`, `included_in_report`), `occurred_from` and `occurred_to` (timezone-aware ISO 8601, inclusive, applied to the timeline time), and `order` (`newest` default, or `oldest`). Standard `limit`/`cursor` pagination applies. Each item adds `case_title`, `case_code`, `timeline_at`, `linked_evidence` (count of synced `incident_evidence_links`) and `relationships.{confirmed,suggested}` (active attack-chain edges touching the incident). The response also lists the caller's distinct `incident_types` for filter menus. A `case_id` the caller does not own returns 404, not an empty list. An inverted date range or an invalid filter returns 400 without echoing the value. Local vault links are never sent to the server, so the count only covers synced metadata.
 
 ### 2.7 Evidence Metadata (`/cases/{case_id}/evidence`)
 > **Strict Rule:** This API accepts **cryptographic hashes and encrypted vault metadata only** — never unencrypted raw evidence files.
@@ -222,6 +224,7 @@ Concern review accepts `status` and an optional `correction` for the corrected s
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
 | GET | `/api/v1/analysis/providers` | Discover the optional configured provider and whether the account has opted in (`external_enabled`) |
+| POST | `/api/v1/analysis/quick-check` | Check an approved excerpt with local rules without saving a case or analysis result |
 | GET | `/api/v1/cases/{case_id}/ai-runs` | List the owner's harassment analysis runs with pagination |
 | POST | `/api/v1/cases/{case_id}/ai-runs/preview` | Return the exact minimized text, provider, model, purpose and digest without sending externally |
 | POST | `/api/v1/cases/{case_id}/ai-runs` | Start bounded analysis for an approved excerpt |
@@ -230,6 +233,8 @@ Concern review accepts `status` and an optional `correction` for the corrected s
 | PATCH | `/api/v1/cases/{case_id}/ai-runs/{run_id}/review` | Save one accept, edit or reject decision per suggestion |
 
 All routes require bearer authentication. Case routes also require ownership. A run takes `approved_excerpt` (1 to 4,000 characters), `consent_receipt_id`, optional `incident_id`, `input_language` (auto, en, si, ta, singlish, tanglish, mixed, unknown), `workflow_name` (harassment_detection), and `provider` (local_rules by default, optional openai). External requests require the account-level opt-in (see Integrations), the returned `preview_digest` and a matching, active, case-specific consent receipt. Without the opt-in, preview and run return 403 `EXTERNAL_AI_DISABLED`. The server rechecks consent and the opt-in immediately before dispatch. An already transmitted request cannot be recalled by cancellation or revocation.
+
+Quick checks use the same bounded local workflow and accept `approved_excerpt`, optional `input_language`, and an active account-owned, case-less `ai_text_analysis` consent receipt for `local_rules` under `quick-check-v1`. That receipt cannot authorize a case-saving run. They return the immediate result without creating an analysis run. Only the consent receipt persists. They require authentication, reject external providers, and limit each account to 15 requests per minute.
 
 POST runs synchronously within a bounded window and returns `run_id`, status, requested provider and version, findings with actual source, review state, and timestamps. Supporting excerpts appear in the immediate response only, after minimization. Stored findings preserve categories, explanations and offsets without storing the message or quoted spans. Use `{"decisions":[{"category":"threats","status":"edited","replacement_category":"coercion"}]}` for a correction. The optional classifier can fail safely back to local rules. No numerical threat scores are returned.
 

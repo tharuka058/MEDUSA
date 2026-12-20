@@ -142,11 +142,13 @@ Locally, password-reset emails are not sent. The reset link is printed in `docke
 
 MEDUSA provides sign-in, cases, incidents, and a local encrypted Evidence Vault with SafeShare. Use **Evidence Vault** in the dashboard to create a separate vault passphrase, import a PNG, JPEG, PDF, or UTF-8 text file, or enter text. Case and incident links can be saved locally. Metadata sync is opt-in, and originals and descriptive text stay on the device.
 
-Open **AI Detection** to analyze a manually entered excerpt or use **Use text in analysis** from an unlocked vault text preview. The local LangGraph baseline runs on the MEDUSA server without a paid provider. Review possible findings and save category decisions to the case. Quoted excerpts remain transient. [Fictional evaluation and limitations](ai-engine/evaluation/README.md)
+Open **Check messages** to analyze a manually entered excerpt or use **Use text in analysis** from an unlocked vault text preview. The local LangGraph baseline runs on the MEDUSA server without a paid provider. By default the check does not save results to a case. Choose a case in the optional settings if you want to save and review findings. Quoted excerpts remain transient. [Fictional evaluation and limitations](ai-engine/evaluation/README.md)
 
 Install the AI package for host-side development with `python -m pip install -e ./ai-engine`. Docker includes the AI engine. The optional OpenAI adapter requires `AI_EXTERNAL_ENABLED=true`, `AI_OPENAI_MODEL`, and a server-side `OPENAI_API_KEY`. Each account must also turn it on in **Integrations**, and every request still requires an exact excerpt preview and case-specific consent.
 
-Open **Attack Chain** or **Threat Map** to connect existing incident records, review suggestions and inspect recorded concerns. The graph uses a local LangGraph workflow and React Flow, with a keyboard-accessible timeline. **Safety alerts** opens neutral in-app suggestions. Try the [fictional walkthrough and evaluation](docs/phase-4-demo.md).
+Open **Connect incidents** to choose a situation, review or add incidents, connect two events, review saved or suggested connections, and see safety suggestions. If there are fewer than two recorded events, add an incident in the review step or continue to safety and support. The review screen offers a readable timeline, an optional graph, and optional account details such as an observed username. **Safety alerts** opens neutral in-app suggestions. Try the [fictional walkthrough and evaluation](docs/phase-4-demo.md).
+
+Open **Prepare a report** to choose a situation and report type, select incidents, optionally include evidence references and reviewed findings, add a personal statement, and review before saving a PDF or JSON copy. Saved report selections can be reopened. Custom headings, statements, and original attachments stay on the device and must be added again when reopening a report. Start from the unlocked Evidence Vault if you want to include original files.
 
 Forgotten vault passphrases or cleared browser storage can make evidence unrecoverable. SafeShare lets you review and export manually redacted PNG copies. Quick Exit locks the vault and leaves the app. Browser history, downloads, device activity, and network records may remain.
 
@@ -320,7 +322,7 @@ Use the [fictional demonstration](docs/buildathon-demo.md) and [evaluation notes
 
 ## Phase 10 remaining features
 
-**Incident Log** lists the incidents you recorded across all of your cases in date order. Filter by case, category, review state or date range, and update an incident's review state in place. Each entry opens the Attack Chain with that incident selected, or opens the Evidence Vault filtered to evidence you linked to it on this device. Incidents without a recorded date are placed by the time they were saved. Evidence counts reflect synced metadata only.
+**Incident Log** lists the incidents you recorded across all of your cases in date order. Start a record here with a short description; adding a category, platform or existing situation is optional. MEDUSA clears filters after saving so the new entry is easy to find. Filter by case, category, review state or date range, and update an incident's review state in place. Each entry opens the Attack Chain with that incident selected, or opens the Evidence Vault filtered to evidence you linked to it on this device. Incidents without a recorded date are placed by the time they were saved. Evidence counts reflect synced metadata only.
 
 **Integrations** shows every optional feature that sends information beyond the device or keeps extra copies on it, with its current consent state and an off switch:
 - **External text analysis** is off for every account until you turn it on, and only when the server has a provider configured. Turning it off withdraws every related consent, including for a request not yet sent.

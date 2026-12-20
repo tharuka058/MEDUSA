@@ -196,3 +196,9 @@ The release updated Pillow and the backend test dependencies after auditing the 
 - **Configuration errors.** Startup configuration errors list only the failed rules. Pydantic's default message would have repeated environment values, including secrets.
 - **Production edge.** HTTPS only, with HSTS, the strict CSP with `connect-src 'self'`, framing denied, and no access log. PostgreSQL and Redis sit on an internal network, and only the proxy publishes ports. JWT keys come from secret files. See `docs/deployment-plan.md`.
 - **Not covered.** There is still no WAF, no bot or credential-stuffing detection beyond per-address limits, and no alerting on audit events. Audit rows are retained indefinitely and are readable only by their actor through the API, or by an operator with database access.
+
+### Optional message-check context
+
+After a message check, a user can answer optional safety, repeated-contact and in-person access questions. These selections exist only in the mounted browser component and are cleared on leaving or clearing the check. They select links to existing support, incident and recovery tools, without generating a risk score, transmitting answers, or changing the analysis result. Question design draws on the Safety Net Project's [technology misuse assessment guide](https://www.techsafety.org/resources-agencyuse/assessing-tech-abuse).
+
+The simplified evidence capture form can inherit case and incident identifiers from the dashboard or reviewed analysis. The browser loads the user's authorized case and incident lists before applying those links to encrypted local details. Evidence originals and titles remain encrypted locally. The existing explicit technical metadata sync action is still required for server metadata. SafeShare requires confirmation before exporting an image with no covered areas, because metadata removal alone leaves visible information in the copy.
