@@ -183,9 +183,10 @@ export function Protected({ children }: { children: ReactNode }) {
   if (!online && !auth.user) return <Navigate to="/offline" replace />;
   if (auth.status === "loading") return <main className="auth-page" role="status">Restoring your session…</main>;
   if (auth.status === "unavailable") return <main className="auth-page"><div className="panel auth-panel">
-    <h1>MEDUSA is temporarily unavailable</h1>
-    <button className="button" onClick={() => void auth.restore().catch(() => undefined)}>Try again</button>
-    <Link to="/offline">Open restricted offline tools</Link>
+    <h1>We can't reach MEDUSA right now</h1>
+    <p>This is usually a short connection problem. Anything saved on this device is safe. Wait a minute, then try again.</p>
+    <button className="button full" onClick={() => void auth.restore().catch(() => undefined)}>Try again</button>
+    <p className="auth-alt"><Link to="/offline">Use offline tools instead</Link></p>
   </div></main>;
   if (!auth.user) return <Navigate to="/login" replace state={{ returnTo: current.pathname }} />;
   return children;

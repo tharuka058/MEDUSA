@@ -46,7 +46,7 @@ export function AuthPage({ mode }: { mode: "login" | "register" }) {
       </form>
       {!register && <p><Link to="/forgot-password">Forgot password?</Link></p>}
       <p>{register ? <Link to="/login">Already have an account? Sign in</Link> : <Link to="/register">Create an account</Link>}</p>
-      <Link to="/offline">Open restricted offline tools</Link>
+      <Link to="/offline">Use offline tools instead</Link>
     </section>
   </main>;
 }

@@ -65,7 +65,7 @@ test("turns fictional case records and reviewed findings into inspectable relati
     await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByRole("button", { name: "Save details" })).toBeHidden();
 
-    await page.getByRole("link", { name: "AI Detection", exact: true }).click();
+    await page.getByRole("link", { name: "Check messages", exact: true }).click();
     await page.getByRole("combobox", { name: "Analysis case" }).selectOption({ label: "Fictional attack-chain exercise" });
     await page.getByRole("combobox", { name: "Analysis incident (optional)" }).selectOption({ label: "Fictional possible blackmail" });
     await page.getByRole("textbox", { name: "Text excerpt" }).fill("Pay me or I will post the recording.");
@@ -75,7 +75,7 @@ test("turns fictional case records and reviewed findings into inspectable relati
     await page.getByRole("button", { name: "Save review to case" }).click();
     await expect(page.getByText("Review saved to the case.")).toBeVisible();
 
-    await page.getByRole("link", { name: "Attack Chain", exact: true }).click();
+    await page.getByRole("link", { name: "Connect incidents", exact: true }).click();
     await page.getByRole("button", { name: "Run attack-chain analysis" }).click();
     await expect(page.getByText("Case analysis updated.")).toBeVisible();
     const graph = page.getByRole("region", { name: "Interactive incident graph" });
@@ -101,7 +101,7 @@ test("turns fictional case records and reviewed findings into inspectable relati
     await alerts.getByRole("button", { name: "Acknowledge alert" }).click();
     await expect(alerts.getByText("Status: acknowledged")).toBeVisible();
 
-    await page.getByRole("link", { name: "Reporting", exact: true }).click();
+    await page.getByRole("link", { name: "Prepare a report", exact: true }).click();
     await page.getByRole("checkbox", { name: /Fictional first unwanted message/ }).check();
     await page.getByRole("checkbox", { name: /Fictional identity misuse report/ }).check();
     await page.getByRole("checkbox", { name: /Fictional possible blackmail/ }).check();
@@ -144,7 +144,7 @@ test("turns fictional case records and reviewed findings into inspectable relati
     expect(transmitted.join(" ")).not.toContain(encoded);
     expect(transmitted.join(" ")).not.toContain("Fictional statement kept on the device.");
 
-    await page.getByRole("link", { name: "Legal Resources", exact: true }).click();
+    await page.getByRole("link", { name: "Legal help", exact: true }).click();
     await page.getByLabel("Resource type").selectOption("platform");
     await expect(page.getByRole("heading", { name: "WhatsApp", exact: true })).toBeVisible();
     await page.getByRole("link", { name: "Recovery Centre", exact: true }).click();

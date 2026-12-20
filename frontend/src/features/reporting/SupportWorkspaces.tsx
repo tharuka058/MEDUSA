@@ -8,6 +8,7 @@ import { download } from "../vault/files";
 import recoveryArtwork from "../../assets/medusa-recovery-support.webp";
 import { readPack, shortDate, unreachable, type LibraryLanguage, type LibraryPack } from "../offline/library";
 import { ReviewNotice, SavedCopyNotice } from "../offline/LibraryPanel";
+import { useConfirm } from "../shared/ConfirmDialog";
 
 const send = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 
@@ -31,8 +32,8 @@ export function ResourcesWorkspace({ language = "en" }: { language?: LibraryLang
       });
     return () => request.abort();
   }, [language]);
-  return <div className="page reporting-workspace"><header><h1>Legal and reporting resources</h1>
-    <p>General information for Sri Lanka and official platform reporting options. A qualified local adviser can help with your circumstances.</p></header>
+  return <div className="page reporting-workspace"><header><h1>Legal help</h1>
+    <p>General information for Sri Lanka and official ways to report on platforms. A qualified local adviser can help with your situation.</p></header>
     <ReviewNotice language={language} />
     {saved && <SavedCopyNotice pack={saved} />}
     <label>Resource type<select value={kind} onChange={(event) => setKind(event.target.value)}>
@@ -166,6 +167,7 @@ async function openChannel(ciphertext: string, passphrase: string) {
 }
 
 export function TrustedCircle() {
+  const [confirmDialog, ask] = useConfirm();
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [selected, setSelected] = useState<Contact | null>(null);
   const [alias, setAlias] = useState("");
@@ -214,8 +216,13 @@ export function TrustedCircle() {
     } catch { setError("Contact could not be saved. Check the inputs and try again."); }
     finally { setBusy(false); }
   }
-  async function remove() {
-    if (!selected || !window.confirm("Remove this trusted contact?")) return;
+  function remove() {
+    if (!selected) return;
+    ask({ title: "Remove this trusted contact?", description: "Their saved details and check-in reminders will be removed. MEDUSA will not tell them.",
+      confirmLabel: "Remove contact", onConfirm: () => void removeConfirmed() });
+  }
+  async function removeConfirmed() {
+    if (!selected) return;
     setBusy(true); setError(""); setStatus("");
     try {
       await api(`/trusted-contacts/${selected.id}`, { method: "DELETE" });
@@ -239,7 +246,7 @@ export function TrustedCircle() {
       (chosen ? "\n\nLimited case summary: I am documenting this concern in MEDUSA." : ""));
     setConfirmed(false);
   }
-  return <div className="page reporting-workspace"><header><h1>Trusted Circle</h1>
+  return <div className="page reporting-workspace">{confirmDialog}<header><h1>Trusted Circle</h1>
     <p>Keep contact aliases and prepare a message you can share yourself. Contacts are selected by you and MEDUSA sends nothing.</p></header>
     <div className="phase-workspace">
       <section className="panel phase-panel"><h2>Your contacts</h2>

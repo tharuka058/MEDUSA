@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { useSearchParams } from "react-router";
 import { ApiError, useAuth } from "../auth/session";
 import vaultArtwork from "../../assets/medusa-evidence-vault.webp";
@@ -16,7 +17,6 @@ import { useOnline } from "../offline/network";
 
 const AdvancedWorkspace = lazy(() => import("../advanced/AdvancedWorkspace").then((module) => ({ default: module.AdvancedWorkspace })));
 const ReportingWorkspace = lazy(() => import("../reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
-import { QuickExit } from "./PrivacyControls";
 import { DetectionWorkspace } from "../analysis/DetectionWorkspace";
 
 const IDLE_MS = 5 * 60 * 1000;
@@ -508,7 +508,7 @@ function EvidenceDetail({
           <button className="soft-button" disabled={busy} onClick={() => setConfirm("disable")}>Disable case sync</button>}
         <button className="soft-button" disabled={busy} onClick={() => setConfirm("delete")}>Delete evidence</button>
       </div>
-      {confirm && <Confirm title={label[confirm]} description={explanations[confirm]} onCancel={() => setConfirm(null)} onConfirm={confirmed} />}
+      {confirm && <ConfirmDialog title={label[confirm]} description={explanations[confirm]} danger={confirm === "delete" || confirm === "remove"} onCancel={() => setConfirm(null)} onConfirm={confirmed} />}
       {previewText !== null && <>
         <pre className="vault-text-preview" ref={textPreview}>{previewText}</pre>
         <button className="soft-button" onMouseDown={(event) => event.preventDefault()} onClick={() => {
@@ -531,22 +531,3 @@ function EvidenceDetail({
   </div>;
 }
 
-function Confirm({ title, description, onCancel, onConfirm }: {
-  title: string; description: string; onCancel: () => void; onConfirm: () => void;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => { element?.close(); };
-  }, []);
-  return <dialog ref={dialog} className="panel phase-panel vault-dialog" aria-label={title}
-    onCancel={(event) => { event.preventDefault(); onCancel(); }}>
-    <h2>{title}</h2><p>{description}</p>
-    <div className="vault-row">
-      <button className="soft-button" autoFocus onClick={onCancel}>Cancel</button>
-      <button className="button" onClick={onConfirm}>Confirm</button>
-      <QuickExit />
-    </div>
-  </dialog>;
-}

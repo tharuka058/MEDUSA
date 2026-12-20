@@ -88,7 +88,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await expect(page.getByLabel("Text or profile description")).toHaveValue("");
     await expect(page.getByRole("region", { name: "SafeShare" })).toHaveCount(0);
 
-    await page.getByRole("link", { name: "Privacy Audit", exact: true }).click();
+    await page.getByRole("link", { name: "Privacy checklist", exact: true }).click();
     const audit = page.getByRole("combobox", { name: /Check live location/ });
     await audit.selectOption("done");
     await page.getByRole("button", { name: "Save privacy audit" }).click();
@@ -103,7 +103,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await page.getByRole("radio", { name: /Which details the intended recipient/ }).check();
     await page.getByRole("button", { name: "Check answers" }).click();
     await expect(page.getByText("2 of 2 correct.")).toBeVisible();
-    await page.getByRole("link", { name: "Exposure Response", exact: true }).click();
+    await page.getByRole("link", { name: "If your details leak", exact: true }).click();
     await page.getByRole("combobox", { name: "Exposure case" }).selectOption(id);
     await page.getByLabel("Known content URL").fill("https://example.org/fictional-exposure");
     await page.getByLabel("Location label").fill("Fictional location");
@@ -117,7 +117,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await page.getByRole("button", { name: "Generate report preview" }).click();
     await expect(page.getByRole("heading", { name: "Sharing private information without consent" })).toBeVisible();
 
-    await page.getByRole("link", { name: "Overview", exact: true }).click();
+    await page.getByRole("link", { name: "Dashboard", exact: true }).click();
     const totals = page.getByRole("region", { name: "Account activity" });
     await expect(totals.locator("div").filter({ hasText: "Recorded cases" }).locator("dd").first()).toHaveText("1");
     await expect(totals.getByText("1 of 11", { exact: true })).toHaveCount(2);

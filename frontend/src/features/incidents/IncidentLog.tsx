@@ -166,7 +166,7 @@ export function IncidentLog() {
               onChange={(event) => void setReview(item, event.target.value as ReviewStatus)}>
               {(Object.keys(REVIEW_LABELS) as ReviewStatus[]).map((value) => <option key={value} value={value}>{REVIEW_LABELS[value]}</option>)}
             </select></label>
-            <Link className="soft-button" to={`/app/attack-chain?case=${item.case_id}&incident=${item.id}`}>Open in Attack Chain</Link>
+            <Link className="soft-button" to={`/app/attack-chain?case=${item.case_id}&incident=${item.id}`}>See connections</Link>
             <Link className="soft-button" to={`/app/vault?incident=${item.id}`}>Open linked vault evidence</Link>
           </div>
         </div>

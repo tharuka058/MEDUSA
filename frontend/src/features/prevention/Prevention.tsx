@@ -6,6 +6,7 @@ import { validateBytes, validateFile } from "../vault/files";
 import { VAULT_LOCK_EVENT } from "../vault/privacy";
 import { SafeShare } from "../vault/SafeShare";
 import { categories, inspectImage, inspectText, type Finding, type Kind } from "./inspection";
+import { useConfirm } from "../shared/ConfirmDialog";
 
 const json = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 const failure = (error: unknown) => error instanceof Error ? error.message : "Unable to complete the request.";
@@ -71,8 +72,8 @@ export function Firewall({ localOnly = false }: { localOnly?: boolean }) {
     end = match.end;
     return <span key={match.start}>{before}{dismissed.includes(match.start) ? value : <mark>{value}</mark>}</span>;
   });
-  return <div className="page reporting-workspace"><h1>Identity Firewall</h1>
-    <p>Check content you plan to share. The checks run on this device. Pattern matches may be wrong or miss personal information. Text that appears in image pixels needs manual review.</p>
+  return <div className="page reporting-workspace"><h1>Check before sharing</h1>
+    <p>Check a post or profile text for personal details before you share it. The check runs on this device. It can miss things, and it cannot read words inside a picture.</p>
     <section className="panel phase-panel"><h2>Inspect text</h2>
       <label>Text or profile description<textarea rows={6} maxLength={16000} value={text}
         onChange={(event) => { setText(event.target.value); setFindings(null); setApproval(false); setStatus(""); }} /></label>
@@ -135,9 +136,9 @@ export function PrivacyAudit() {
     } catch (problem) { if (!signal.aborted) setError(failure(problem)); }
     finally { if (!signal.aborted) setBusy(false); }
   }
-  return <div className="page reporting-workspace"><h1>Privacy and Stalking Auditor</h1>
-    <p>This checklist records what you observe. MEDUSA cannot inspect your device, account settings, spyware or physical trackers.</p>
-    <p>Changing a shared account, disconnecting a device or stopping location sharing may be noticed. Consider a safer device or trusted support if making changes could put you at risk.</p>
+  return <div className="page reporting-workspace"><h1>Privacy checklist</h1>
+    <p>Use this checklist to note what you see on your phone and accounts. MEDUSA cannot scan your device, your settings, spyware or trackers.</p>
+    <p>Someone may notice if you change a shared account, remove a device or stop sharing your location. If that could put you at risk, use a safer device or talk to someone you trust first.</p>
     {!value && !error && <p role="status">Loading checklist…</p>}
     {error && <p role="alert">{error}</p>}
     {value && <><form className="panel phase-panel phase-form" onSubmit={save}>
@@ -162,6 +163,7 @@ type Exposure = { id: string; url: string; location_label: string; reporting_sta
 type Evidence = { id: string; evidence_code: string };
 
 export function ExposureResponse() {
+  const [confirmDialog, ask] = useConfirm();
   const [cases, setCases] = useState<CaseChoice[] | null>(null);
   const [caseId, setCase] = useState("");
   const [evidence, setEvidence] = useState<Evidence[]>([]);
@@ -213,8 +215,11 @@ export function ExposureResponse() {
     } catch (problem) { if (!signal.aborted) setError(failure(problem)); }
     finally { if (!signal.aborted) setBusy(false); }
   }
-  async function remove(row: Exposure) {
-    if (!window.confirm("Remove this exposure record from your case?")) return;
+  function remove(row: Exposure) {
+    ask({ title: "Remove this record?", description: "This record of where your details appeared will be removed from your case.",
+      confirmLabel: "Remove record", onConfirm: () => void removeConfirmed(row) });
+  }
+  async function removeConfirmed(row: Exposure) {
     const signal = session.current.signal;
     setError(""); setBusy(true);
     try {
@@ -226,9 +231,9 @@ export function ExposureResponse() {
     } catch (problem) { if (!signal.aborted) setError(failure(problem)); }
     finally { if (!signal.aborted) setBusy(false); }
   }
-  return <div className="page reporting-workspace"><h1>Exposure Response</h1>
-    <p>Keep a record of locations you already know about. Statuses describe what you observed or were told. MEDUSA does not open these URLs, search for copies or contact platforms.</p>
-    <Link to="/app/module/legal-resources">Official reporting guidance</Link>
+  return <div className="page reporting-workspace">{confirmDialog}<h1>If your details leak</h1>
+    <p>Keep track of places where your private details or images appear. MEDUSA does not open these links, search for copies or contact platforms.</p>
+    <p><Link to="/app/module/legal-resources">How to ask for removal</Link></p>
     <label>Exposure case<select value={caseId} disabled={busy} onChange={(event) => {
       setCase(event.target.value); setRecords(null); setEditing(null); setEvidence([]); setError(""); setStatus("");
     }}><option value="">Select a case</option>{cases?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>

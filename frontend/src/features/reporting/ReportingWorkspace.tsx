@@ -5,6 +5,7 @@ import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
 import { download } from "../vault/files";
 import { sha256 } from "../vault/crypto";
+import { useConfirm } from "../shared/ConfirmDialog";
 
 export type LocalAttachment = { id: string; caseId: string | null; title: string; mime: string; hash: string;
   capturedAt: string; size: number; open: () => Promise<Blob> };
@@ -66,6 +67,7 @@ function DossierPreview({ draft, title, statement, attachments = [], images = {}
 export function ReportingWorkspace({ local = [], vaultSignal, initialCase, onClose }: {
   local?: LocalAttachment[]; vaultSignal?: AbortSignal; initialCase?: string; onClose?: () => void;
 }) {
+  const [confirmDialog, ask] = useConfirm();
   const [params] = useSearchParams();
   const [caseId, setCaseId] = useState("");
   const [cases, setCases] = useState<CaseChoice[]>([]);
@@ -225,9 +227,10 @@ export function ReportingWorkspace({ local = [], vaultSignal, initialCase, onClo
 
   const caseAttachments = local.filter((row) => row.caseId === caseId);
   return <section className="panel phase-panel reporting-workspace">
-    <header className="vault-row"><h1>Reporting and takedown</h1>{onClose && <button className="soft-button" onClick={onClose}>Close report workspace</button>}</header>
-    <p>Prepare a private dossier and choose what to share. MEDUSA never submits a report for you.</p>
-    <Link to="/app/module/legal-resources">View Sri Lankan and platform reporting guidance</Link>
+    {confirmDialog}
+    <header className="vault-row"><h1>Prepare a report</h1>{onClose && <button className="soft-button" onClick={onClose}>Close report workspace</button>}</header>
+    <p>Gather your evidence into a private report and choose what to include. MEDUSA never sends a report for you.</p>
+    <p><Link to="/app/module/legal-resources">Where and how to report</Link></p>
     <label>Report case<select value={caseId} disabled={busy} onChange={(event) => setCaseId(event.target.value)}>
       <option value="">Select a case</option>{cases.map((row) => <option value={row.id} key={row.id}>{row.title}</option>)}</select></label>
     {caseId && !records && !error && <p role="status">Loading case records…</p>}
@@ -238,13 +241,13 @@ export function ReportingWorkspace({ local = [], vaultSignal, initialCase, onClo
         {records.reports.map((row) => <button className="soft-button" disabled={busy} key={row.id} onClick={() => openReport(row)}>
           {templates[row.destination_type as keyof typeof templates] ?? row.destination_type} · {row.status.replace(/_/g, " ")} · {row.id.slice(0, 8)}
         </button>)}
-        {reportId && <button className="soft-button" disabled={busy} onClick={() => {
-          if (window.confirm("Delete this saved report selection?")) void operate(async (current) => {
+        {reportId && <button className="soft-button" disabled={busy} onClick={() => ask({ title: "Delete this saved report?",
+          description: "The saved report choices will be deleted. Your evidence and incidents are not changed.", confirmLabel: "Delete report",
+          onConfirm: () => void operate(async (current) => {
             await api(`${endpoint}/${reportId}`, { method: "DELETE", signal: current });
             setRecords({ ...records, reports: records.reports.filter((row) => row.id !== reportId) });
             setReportId(null); change(blank()); setTitle(""); setStatement(""); setSelectedLocal([]); setSensitive(false);
-          });
-        }}>Delete report</button>}
+          }) })}>Delete report</button>}
       </div>
       <form className="phase-form" onSubmit={generate}>
         <label>Report template<select value={selection.template} disabled={busy} onChange={(event) => change({ ...selection, template: event.target.value })}>

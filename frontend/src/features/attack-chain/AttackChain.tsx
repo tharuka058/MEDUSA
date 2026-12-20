@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
 import { TimelineGraph, words, type Incident, type Entity, type Relationship } from "./Graph";
+import { useConfirm } from "../shared/ConfirmDialog";
 
 type Concern = {
   id: string; title: string; description: string; incident_ids: string[]; analysis_ids: string[]; evidence_ids: string[];
@@ -19,6 +20,7 @@ function json(data: unknown, method = "POST"): RequestInit {
 }
 
 export function AttackChainWorkspace() {
+  const [confirmDialog, ask] = useConfirm();
   const [params] = useSearchParams();
   const { hash } = useLocation();
   const [cases, setCases] = useState<CaseChoice[]>([]);
@@ -123,8 +125,9 @@ export function AttackChainWorkspace() {
   }
 
   return <div className="page attack-workspace">
-    <header className="phase-heading"><span className="page-eyebrow">Case intelligence</span><h1>Digital Abuse Attack Chain</h1>
-      <p>Explore links between recorded incidents. A suggested link does not identify a sender or establish causation.</p>
+    {confirmDialog}
+    <header className="phase-heading"><span className="page-eyebrow">Your case</span><h1>Connect incidents</h1>
+      <p>See how the incidents you recorded may be linked. A suggested link is only a possibility. It does not prove who sent something.</p>
     </header>
     <div className="vault-row"><label>Graph case<select value={caseId} disabled={busy}
       onChange={(event) => { setCaseId(event.target.value); setNotice(""); setError(""); }}>
@@ -196,8 +199,9 @@ export function AttackChainWorkspace() {
             <p>Evidence metadata: {incident.evidence_ids.map(evidenceLabel).join(", ") || "None linked"}</p>
             <p>Reviewed findings: {incident.reviewed_findings.map((item) => words(item.category)).join(", ") || "None linked"}</p>
             <ul className="phase-list">{graph.entities.filter((item) => item.incident_id === incident.id).map((item) => <li key={item.id}>
-              {item.display_label}{item.platform && ` · ${item.platform}`} <button className="soft-button" disabled={busy} onClick={() =>
-                void act(`${base}/entities/${item.id}`, { method: "DELETE" }, "Identifier observation removed.")}>Remove identifier</button>
+              {item.display_label}{item.platform && ` · ${item.platform}`} <button className="soft-button" disabled={busy} onClick={() => ask({ title: "Remove this identifier?",
+                description: "The name, handle or number will be removed from this incident. The incident itself stays.", confirmLabel: "Remove identifier",
+                onConfirm: () => void act(`${base}/entities/${item.id}`, { method: "DELETE" }, "Identifier observation removed.") })}>Remove identifier</button>
             </li>)}</ul>
             <form className="phase-form" onSubmit={(event) => {
               const { form, data } = formData(event);
@@ -233,10 +237,9 @@ export function AttackChainWorkspace() {
             <div className="vault-row">
               <button className="button" disabled={busy} onClick={() => void act(`${base}/relationships/${edge.id}`, json({ confirmation_state: "confirmed" }, "PATCH"), "Relationship confirmed.")}>Confirm relationship</button>
               <button className="soft-button" disabled={busy} onClick={() => void act(`${base}/relationships/${edge.id}`, json({ confirmation_state: "rejected" }, "PATCH"), "Relationship rejected.")}>Reject relationship</button>
-              <button className="soft-button" disabled={busy} onClick={() => {
-                if (window.confirm("Remove this relationship from the case graph?")) void act(`${base}/relationships/${edge.id}`, { method: "DELETE" },
-                  "Relationship removed.", () => setSelected(null));
-              }}>Remove relationship</button>
+              <button className="soft-button" disabled={busy} onClick={() => ask({ title: "Remove this link?",
+                description: "The link between these two incidents will be removed. Both incidents stay in your case.", confirmLabel: "Remove link",
+                onConfirm: () => void act(`${base}/relationships/${edge.id}`, { method: "DELETE" }, "Relationship removed.", () => setSelected(null)) })}>Remove relationship</button>
             </div>
           </div>}
         </section>

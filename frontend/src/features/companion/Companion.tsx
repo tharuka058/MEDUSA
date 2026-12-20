@@ -119,7 +119,7 @@ export function Companion({ language }: { language: "en" | "si" | "ta" }) {
   return <>
     <button ref={launcher} className="companion-launcher" type="button" disabled={!online}
       aria-haspopup="dialog" aria-controls="medusa-companion" onClick={() => setOpen(true)}>
-      <span aria-hidden="true">✦</span> Ask MEDUSA
+      <span aria-hidden="true">✦</span> <span className="companion-launcher-text">Ask MEDUSA</span>
     </button>
     <dialog ref={dialog} id="medusa-companion" className="companion-dialog" aria-labelledby="companion-title"
       onCancel={(event) => { event.preventDefault(); clear(true); }}

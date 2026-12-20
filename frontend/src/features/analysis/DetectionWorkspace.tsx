@@ -162,9 +162,9 @@ export function DetectionWorkspace({
   }
 
   return <section className="panel phase-panel analysis-panel">
-    <div className="vault-row"><h1>Harassment detection</h1>{onClose && <button className="soft-button" onClick={onClose}>Close text analysis</button>}</div>
-    <p>Review possible cues in an excerpt. Local rules run on the MEDUSA server and do not send text to a model provider.</p>
-    <p>Review the conversation around each cue. The rules can flag quoted speech and miss indirect or unfamiliar wording. An empty result cannot establish safety.</p>
+    <div className="vault-row"><h1>Check messages</h1>{onClose && <button className="soft-button" onClick={onClose}>Close text analysis</button>}</div>
+    <p>Paste a message to look for signs of harassment. The check runs on the MEDUSA server and does not send your text to an AI company.</p>
+    <p>The check can miss hidden meaning or flag quoted words. If nothing is found, trust your own feelings. You know your situation best.</p>
     <form className="phase-form" onSubmit={submit}>
       <label>Analysis case<select required value={caseId} disabled={busy} onChange={(event) => {
         setCaseId(event.target.value); setRun(null); setPreview(null);
@@ -184,7 +184,7 @@ export function DetectionWorkspace({
       }}><option value="local_rules">Local rules</option>
         {externalAvailable && <option value="openai">External OpenAI</option>}</select></label>
       {!externalAvailable && (externalConfigured
-        ? <p>External analysis is turned off for your account. <Link to="/app/module/integrations">Manage it in Integrations</Link></p>
+        ? <p>External analysis is turned off for your account. <Link to="/app/module/integrations">Manage it in Optional features</Link></p>
         : <p>External analysis is unavailable. Sinhala, Tamil, Romanized and mixed-language rules are experimental.</p>)}
       <button className="button" disabled={busy || !caseId}>{mode === "local_rules" ? "Analyze with local rules" : "Preview external request"}</button>
     </form>

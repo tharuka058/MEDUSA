@@ -201,7 +201,7 @@ export function CheckInReminders() {
       <label>Repeat<select value={repeat} onChange={(event) => setRepeat(event.target.value as Repeat)}>
         <option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option>
       </select></label>
-      <button className="button">Download calendar file</button>
+      <button className="soft-button">Download calendar file</button>
     </form>
     {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
   </section>;

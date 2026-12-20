@@ -51,7 +51,7 @@ export function Academy({ initialLanguage = "en" }: { initialLanguage?: Language
     } catch { setError("Your answers could not be checked. Try again."); }
     finally { setBusy(false); }
   }
-  return <div className="page reporting-workspace"><h1>Cyber Safety Academy</h1>
+  return <div className="page reporting-workspace"><h1>Learning Hub</h1>
     <p>Practice at your own pace with fictional situations. Complete a lesson by answering both questions correctly.</p>
     <label>Lesson language<select value={language} disabled={busy} onChange={(event) => {
       setItems(null); setGrade(null); setError(""); setSaved(null); setLanguage(event.target.value as Language);

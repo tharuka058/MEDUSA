@@ -161,28 +161,39 @@ function Logo({ compact = false }: { compact?: boolean }) {
   </Link>;
 }
 
-const modules: { label: string; path: string; icon: IconName }[] = [
-  { label: "Overview", path: "/app", icon: "grid" },
-  { label: "AI Detection", path: "/app/detection", icon: "scan" },
-  { label: "Reporting", path: "/app/reports", icon: "plan" },
-  { label: "Attack Chain", path: "/app/attack-chain", icon: "network" },
-  { label: "Evidence Vault", path: "/app/vault", icon: "vault" },
-  { label: "Recovery Centre", path: "/app/recovery", icon: "heart" },
-  { label: "Identity Firewall", path: "/app/module/identity-shield", icon: "shield" },
-  { label: "Harassment Radar", path: "/app/module/harassment-radar", icon: "activity" },
-  { label: "Deepfake Scan", path: "/app/module/deepfake-scan", icon: "eye" },
-  { label: "Impersonation Watch", path: "/app/module/impersonation-watch", icon: "user" },
-  { label: "Doxxing Defense", path: "/app/module/doxxing-defense", icon: "pin" },
-  { label: "Privacy Audit", path: "/app/module/account-monitor", icon: "activity" },
-  { label: "Exposure Response", path: "/app/module/exposure-response", icon: "plan" },
-  { label: "Threat Map", path: "/app/module/threat-map", icon: "map" },
-  { label: "Safety Plan", path: "/app/module/safety-plan", icon: "plan" },
-  { label: "Trusted Circle", path: "/app/module/trusted-circle", icon: "users" },
-  { label: "Incident Log", path: "/app/module/incident-log", icon: "file" },
-  { label: "Legal Resources", path: "/app/module/legal-resources", icon: "scale" },
-  { label: "Learning Hub", path: "/app/module/learning-hub", icon: "learn" },
-  { label: "Integrations", path: "/app/module/integrations", icon: "link" },
-  { label: "Settings", path: "/app/module/settings", icon: "settings" },
+type NavItem = { label: string; path: string; icon: IconName };
+
+// The sidebar groups pages by what the person is trying to do. Older paths that open the same screens
+// (harassment-radar, threat-map, doxxing-defense, settings, safety-plan) still work but are not listed twice.
+const navGroups: { title: string; items: NavItem[] }[] = [
+  { title: "Start here", items: [{ label: "Dashboard", path: "/app", icon: "grid" }] },
+  { title: "Something happened", items: [
+    { label: "Check messages", path: "/app/detection", icon: "scan" },
+    { label: "Evidence Vault", path: "/app/vault", icon: "vault" },
+    { label: "Incident Log", path: "/app/module/incident-log", icon: "file" },
+    { label: "Connect incidents", path: "/app/attack-chain", icon: "network" },
+    { label: "Prepare a report", path: "/app/reports", icon: "plan" },
+  ] },
+  { title: "Check something", items: [
+    { label: "Check a photo", path: "/app/module/deepfake-scan", icon: "eye" },
+    { label: "Check a fake profile", path: "/app/module/impersonation-watch", icon: "user" },
+    { label: "Check before sharing", path: "/app/module/identity-shield", icon: "shield" },
+  ] },
+  { title: "Stay safer", items: [
+    { label: "Privacy checklist", path: "/app/module/account-monitor", icon: "activity" },
+    { label: "If your details leak", path: "/app/module/exposure-response", icon: "pin" },
+    { label: "Learning Hub", path: "/app/module/learning-hub", icon: "learn" },
+  ] },
+  { title: "Get support", items: [
+    { label: "Recovery Centre", path: "/app/recovery", icon: "heart" },
+    { label: "Trusted Circle", path: "/app/module/trusted-circle", icon: "users" },
+    { label: "Legal help", path: "/app/module/legal-resources", icon: "scale" },
+  ] },
+  { title: "Settings", items: [
+    { label: "Privacy settings", path: "/app/privacy", icon: "lock" },
+    { label: "Optional features", path: "/app/module/integrations", icon: "link" },
+    { label: "Offline tools", path: "/offline", icon: "settings" },
+  ] },
 ];
 
 function ThemeButton({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
@@ -241,19 +252,19 @@ function AppShell() {
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <aside id="workspace-navigation" className={`sidebar ${open ? "is-open" : ""}`}>
       <div className="sidebar-top"><Logo/><button ref={closeMenu} className="mobile-close" onClick={dismissMenu} aria-label="Close navigation"><Icon name="close"/></button></div>
-      <Link className="sidebar-home" to="/"><Icon name="home" size={17}/><span>Home</span><Icon name="arrow" size={14}/></Link>
-      <p className="nav-label">Protection suite <span>19</span></p>
       <nav className="module-nav" aria-label="MEDUSA modules">
-        {modules.map((item) => <NavLink end={item.path === "/app"} key={item.path} to={item.path} className={({ isActive }) => isActive ? "active" : ""}>
-          <Icon name={item.icon}/><span>{item.label}</span>
-        </NavLink>)}
+        {navGroups.map((group) => <div className="nav-group" key={group.title}>
+          <p className="nav-label">{group.title}</p>
+          <ul>
+            {group.items.map((item) => <li key={item.path}><NavLink end={item.path === "/app"} to={item.path} className={({ isActive }) => isActive ? "active" : ""}>
+              <Icon name={item.icon}/><span>{item.label}</span>
+            </NavLink></li>)}
+          </ul>
+        </div>)}
       </nav>
-      <NavLink className="sidebar-home" to="/app/privacy">Privacy controls</NavLink>
-      <NavLink className="sidebar-home" to="/offline">Offline tools and installation</NavLink>
       <label className="sidebar-language">Language<select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
         <option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option>
       </select></label>
-      <div className="privacy-card"><span className="privacy-icon"><Icon name="lock" size={17}/></span><div><strong>Privacy controls</strong><small>Designed for private use</small></div></div>
     </aside>
     {open && <button className="sidebar-scrim" tabIndex={-1} onClick={dismissMenu} aria-label="Close menu"/>}
     <main className="app-main" id="main-content" tabIndex={-1} inert={open}>
@@ -274,8 +285,8 @@ function AppShell() {
       {language !== "en" && <p className="page offline-notice">Privacy and safety translations need native-speaker review.</p>}
       {!online && <p className="page offline-notice" role="status">You are offline. Server features are unavailable. <Link to="/offline">Open offline tools</Link></p>}
       {online || localPaths.includes(location.pathname) ? <Outlet/> :
-        <section className="page"><h1>Connection required</h1>
-          <p>This screen requires the MEDUSA server.</p><Link to="/app/vault">Open local Evidence Vault</Link></section>}
+        <section className="page"><h1>You're offline</h1>
+          <p>This page needs an internet connection. Your Evidence Vault still works on this device.</p><Link className="button" to="/app/vault">Open Evidence Vault</Link></section>}
       <Companion language={language} />
     </main>
   </div>;
@@ -305,7 +316,7 @@ function Landing() {
   const { theme, setTheme, language, setLanguage } = usePreferences();
   if (!online) return <Navigate to="/offline" replace />;
   return <div className="landing">
-    <nav className="landing-nav"><Logo/><div className="landing-links"><a href="#">Home</a><Link to="/app">Dashboard</Link><a href="#platform">Platform</a><a href="#safety">Safety</a><a href="#mission">Our mission</a></div><div className="landing-actions"><label className="language landing-language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label><ThemeButton theme={theme} setTheme={setTheme}/><Link className="button small" to="/app">Dashboard <Icon name="arrow" size={16}/></Link></div></nav>
+    <nav className="landing-nav"><Logo/><div className="landing-links"><a href="#">Home</a><Link to="/app">Dashboard</Link><a href="#platform">Platform</a><a href="#safety">Safety</a><a href="#mission">Our mission</a></div><div className="landing-actions"><label className="language landing-language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label><ThemeButton theme={theme} setTheme={setTheme}/><Link className="soft-button" to="/app">Dashboard <Icon name="arrow" size={16}/></Link></div></nav>
     <section className="hero">
       <div className="mesh mesh-one"/><div className="mesh mesh-two"/>
       <div className="hero-copy">
@@ -341,8 +352,8 @@ function PageHeader({ eyebrow, title, text, actions }: { eyebrow?: string; title
 
 function Detection() {
   return <div className="page">
-    <Link className="soft-button" to="/app/module/conversation-patterns">Analyze conversation patterns</Link>
     <DetectionWorkspace />
+    <p className="page-next">Have a longer chat to look at? <Link to="/app/module/conversation-patterns">Check a whole conversation</Link></p>
   </div>;
 }
 
@@ -355,7 +366,6 @@ function AttackChain() {
 
 function ModulePage() {
   const { slug = "" } = useParams();
-  const module = useMemo(() => modules.find((m)=>m.path.endsWith(slug)) || modules[5],[slug]);
   const { language } = usePreferences();
   if (slug === "threat-map" || slug === "intelligence-graph") return <AttackChain />;
   if (slug === "legal-resources") return <ResourcesWorkspace language={language} />;
@@ -372,14 +382,14 @@ function ModulePage() {
   if (slug === "exposure-response") return <ExposureResponse />;
   if (slug === "incident-log") return <IncidentLog />;
   if (slug === "integrations") return <Integrations />;
-  return <div className="page module-page">
-    <PageHeader eyebrow="Feature demonstration" title={module.label} text="This concept is reserved for future work." />
-    <Link className="button small" to="/app">Return to dashboard <Icon name="arrow" size={15}/></Link>
+  return <div className="page">
+    <PageHeader title="This page isn't available" text="The link may be old or mistyped. Your saved information is safe." />
+    <Link className="button" to="/app">Go to your dashboard <Icon name="arrow" size={15}/></Link>
   </div>;
 }
 
 function NotFound() {
-  return <div className="not-found"><Logo/><span>404</span><h1>This path is protected, but not found.</h1><p>Let’s return you to your MEDUSA overview.</p><Link className="button" to="/app">Return to dashboard</Link></div>;
+  return <div className="not-found"><Logo/><span>404</span><h1>We couldn't find that page</h1><p>The link may be old or mistyped. Your saved information is safe.</p><Link className="button" to="/app">Go to your dashboard</Link></div>;
 }
 
 export const router = createBrowserRouter([

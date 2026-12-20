@@ -62,8 +62,8 @@ test("reviews fictional profile and conversation cues and runs approved face-ima
     await page.getByRole("checkbox", { name: /I approve processing/ }).check();
     await page.getByRole("button", { name: "Analyze", exact: true }).click();
     await expect(page.getByText(/A later request occurred after a refusal/)).toBeVisible();
-    await page.getByRole("link", { name: "Face-image screening", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Deepfake Scan", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Photo", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Check a photo", exact: true })).toBeVisible();
     await page.getByRole("combobox", { name: "Analysis case" }).selectOption(id);
     await page.getByLabel("Image file").setInputFiles(file);
     const button = page.getByRole("button", { name: "Analyze", exact: true });

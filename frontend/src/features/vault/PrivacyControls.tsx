@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router";
 import { api } from "../auth/session";
 import { lockEvidenceViews, quickExit } from "./privacy";
 
@@ -78,9 +77,8 @@ export function PrivacyControls() {
   }
 
   return <div className="page"><section className="panel phase-panel">
-    <h1>Privacy controls</h1>
-    <Link to="/offline">Offline tools and installation</Link>
-    <p>Quick Exit locks the vault, clears its previews and opens your chosen destination. Installed icons, browser history, downloads, operating-system activity and network records may remain.</p>
+    <h1>Privacy settings</h1>
+    <p>Quick Exit locks your vault, hides previews and opens a safe website. Your browser history, downloads and the installed app icon may still show that you used MEDUSA.</p>
     {loading ? <p role="status">Loading settings…</p> :
       <form className="phase-form" key={JSON.stringify(preferences)} onSubmit={submit}>
         <label className="privacy-check"><input name="discreet" type="checkbox" defaultChecked={preferences.discreet_mode} />

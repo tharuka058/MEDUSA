@@ -68,7 +68,7 @@ test("lists incidents across cases, filters them and links into the graph and va
     await page.locator(".incident-log-filters").getByLabel("Review state").selectOption("reviewed");
     await expect(titles).toHaveText(["Fictional first message"]);
 
-    await first.getByRole("link", { name: "Open in Attack Chain" }).click();
+    await first.getByRole("link", { name: "See connections" }).click();
     await expect(page).toHaveURL(new RegExp(`/app/attack-chain\\?case=${schoolCase}&incident=`));
     // The linked incident is preselected, so its detail heading replaces the selection prompt.
     await expect(page.getByRole("heading", { name: "Fictional first message", level: 3 })).toBeVisible();

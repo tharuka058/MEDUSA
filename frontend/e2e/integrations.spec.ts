@@ -25,8 +25,8 @@ test("shows each integration's consent state and turns them off after confirmati
 
     await page.goto("/app");
     await expect(page.getByRole("heading", { name: "Welcome, Fictional Tester" })).toBeVisible();
-    await page.getByRole("link", { name: "Integrations" }).click();
-    await expect(page.getByRole("heading", { name: "Integrations", level: 1 })).toBeVisible();
+    await page.getByRole("link", { name: "Optional features" }).click();
+    await expect(page.getByRole("heading", { name: "Optional features", level: 1 })).toBeVisible();
     await expect(page.getByText("MEDUSA has no integrations that contact platforms, police or emergency services.", { exact: false })).toBeVisible();
 
     const external = page.locator("section", { has: page.getByRole("heading", { name: "External text analysis" }) });
@@ -80,7 +80,7 @@ test("shows each integration's consent state and turns them off after confirmati
     await expect(library.locator(".integration-state")).toHaveText("Not saved");
     expect(await page.evaluate(async () => Boolean(await (await caches.open("medusa-public-library-v2")).match("/public-library/si.json")))).toBe(false);
 
-    await page.getByRole("link", { name: "AI Detection" }).click();
+    await page.getByRole("link", { name: "Check messages" }).click();
     await expect(page.getByText("External analysis is unavailable.", { exact: false })).toBeVisible();
   } finally {
     const fresh = await context.request.post(`${api}/auth/login`, { headers, data: { email: user.email, password: user.password } });

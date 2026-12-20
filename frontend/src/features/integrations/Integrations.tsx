@@ -148,8 +148,8 @@ export function Integrations() {
 
   return <div className="page">
     <header className="phase-heading">
-      <span className="page-eyebrow">Protection suite</span>
-      <h1>Integrations</h1>
+      <span className="page-eyebrow">Settings</span>
+      <h1>Optional features</h1>
       <p>Optional features that send information beyond this device or keep extra copies on it. Each one stays off until you turn it on, and you can turn it off here at any time.</p>
       <p>MEDUSA has no integrations that contact platforms, police or emergency services. Nothing is sent to them for you.</p>
     </header>
@@ -162,7 +162,7 @@ export function Integrations() {
           <h2 id="external-heading">External text analysis</h2>
           <span className={`integration-state ${external?.enabled ? "is-on" : ""}`}>{external?.enabled ? "On" : "Off"}</span>
         </div>
-        <p>Lets AI Detection offer an external classifier for text you choose. Local rules always work without it.</p>
+        <p>Lets Check messages send text you choose to an outside service for a second opinion. The local check always works without it.</p>
         <dl className="integration-facts">
           <div><dt>Server status</dt><dd>{external?.available ? "Available" : "Not configured on this server"}</dd></div>
           {external?.available && <div><dt>Provider</dt><dd>OpenAI · {external.model}</dd></div>}

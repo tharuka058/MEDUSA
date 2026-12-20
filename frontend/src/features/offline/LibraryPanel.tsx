@@ -75,11 +75,11 @@ export function OfflineLibrary({ language, manage }: { language: LibraryLanguage
       </dl>
       <p>Go online to check current official guidance.</p>
       <ReviewNotice language={language} />
-      <h3>Cyber Safety Academy</h3>
+      <h3>Learning Hub</h3>
       <div lang={language}>{pack.lessons.map((lesson) => <details key={lesson.slug}>
         <summary>{lesson.title}</summary><p><strong>{lesson.objective}</strong></p><p>{lesson.content}</p><p>{lesson.scenario}</p>
       </details>)}</div>
-      <h3>Legal and reporting resources</h3>
+      <h3>Legal help</h3>
       <div lang={language}>{pack.resources.map((item) => <details key={item.slug}><summary>{item.name}</summary>
         <p>{item.explanation}</p><p>{item.limitations}</p>
         <p><span>Checked</span> <span data-user-content>{shortDate(item.last_verified)}</span></p>

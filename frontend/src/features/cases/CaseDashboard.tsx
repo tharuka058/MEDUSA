@@ -81,40 +81,50 @@ export function CaseDashboard() {
     }
   }
 
-  return <div className="page">
-    <header className="phase-heading"><span className="page-eyebrow">Your dashboard</span><h1>Welcome, {user?.display_alias}</h1></header>
-    <section className="panel phase-panel" aria-label="Account activity">
-      <h2>Your activity and progress</h2>
-      {summaryError ? <p role="alert">Account totals could not be loaded.</p> : !summary ? <p role="status">Loading account totals…</p> :
+  const totals = <section className="panel phase-panel" aria-label="Account activity">
+      <h2>Your progress</h2>
+      {summaryError ? <p role="alert">Your totals could not be loaded. Your cases are still saved. Try refreshing the page later.</p> : !summary ? <p role="status">Loading your progress…</p> :
         <dl className="dashboard-totals">{[
           ["Recorded cases", summary.cases], ["Recorded incidents", summary.incidents],
-          ["Reviewed findings", summary.reviewed_findings], ["Synced evidence references", summary.evidence_metadata],
-          ["Pending relationship reviews", summary.pending_relationships], ["Recorded concerns", summary.observed_concerns],
-          ["Recovery actions completed", summary.recovery_actions], ["Privacy audit", `${summary.privacy_actions} of ${summary.privacy_total}`],
-          ["Academy lessons completed", `${summary.academy_completed} of ${summary.academy_total}`],
+          ["Reviewed findings", summary.reviewed_findings], ["Evidence details saved to your account", summary.evidence_metadata],
+          ["Suggested links to review", summary.pending_relationships], ["Recorded concerns", summary.observed_concerns],
+          ["Recovery actions completed", summary.recovery_actions], ["Privacy checklist", `${summary.privacy_actions} of ${summary.privacy_total}`],
+          ["Lessons completed", `${summary.academy_completed} of ${summary.academy_total}`],
         ].map(([label, count]) => <div key={label}><dt>{label}</dt><dd>{count}</dd></div>)}</dl>}
-      <div className="vault-row"><Link to="/app/module/account-monitor">Open privacy audit</Link>
-        <Link to="/app/module/learning-hub">Open Cyber Safety Academy</Link>
-        <Link to="/app/module/exposure-response">Open Exposure Response</Link></div>
-    </section>
+    </section>;
+
+  return <div className="page">
+    <header className="phase-heading"><span className="page-eyebrow">Your dashboard</span><h1>Welcome, {user?.display_alias}</h1>
+      <p>This is your private space. Take things one step at a time. You can stop and come back whenever you need.</p></header>
+    <nav className="next-steps" aria-label="What would you like to do?">
+      <h2>What would you like to do?</h2>
+      <ul>
+        <li><Link to="/app/detection"><strong>Check a message</strong><span>See if a message shows signs of harassment.</span></Link></li>
+        <li><Link to="/app/vault"><strong>Save evidence</strong><span>Keep screenshots and files locked on this device.</span></Link></li>
+        <li><Link to="/app/module/account-monitor"><strong>Make my accounts safer</strong><span>Go through a short privacy checklist.</span></Link></li>
+        <li><Link to="/app/recovery"><strong>Get support</strong><span>Find help and plan your next steps.</span></Link></li>
+      </ul>
+    </nav>
     <div className="phase-workspace">
-      <section className="panel phase-panel">
+      <section className="panel phase-panel" id="cases">
         <h2>Your cases</h2>
-        <p>Case and incident details are saved to your account.</p>
+        <p>A case keeps everything about one situation together. Only you can see it.</p>
         <form className="phase-form" onSubmit={createCase}>
-          <label>Case title<input name="title" required maxLength={160} /></label>
-          <button className="button" disabled={busy || loading}>Create case</button>
+          <label>Case title<input name="title" required maxLength={160} placeholder="For example: Messages from a stranger" /></label>
+          <button className={cases.length || selected ? "soft-button" : "button"} disabled={busy || loading}>{busy ? "Saving…" : "Create case"}</button>
         </form>
         {loading && <p role="status">Loading cases…</p>}
         {notice && <p className="phase-error" role="alert">{notice}</p>}
-        {!loading && cases.length === 0 && !notice && <p>Start by creating a case.</p>}
+        {!loading && cases.length === 0 && !notice && <p className="empty-state">You have no cases yet. Give your first case a short title above to get started.</p>}
         <ul className="phase-list">{cases.map((item) => <li key={item.id}>
           <button className="soft-button" aria-pressed={selected?.id === item.id} onClick={() => setSelected(item)}><span data-user-content>{item.title}</span></button>
         </li>)}</ul>
         {caseCursor && <button className="soft-button" disabled={busy} onClick={() => void loadMoreCases()}>Load more cases</button>}
       </section>
-      {selected && <IncidentPanel key={selected.id} item={selected} onChanged={() => setRevision((current) => current + 1)} />}
+      {selected ? <IncidentPanel key={selected.id} item={selected} onChanged={() => setRevision((current) => current + 1)} />
+        : !loading && cases.length > 0 && <section className="panel phase-panel"><h2>Choose a case</h2><p>Select a case on the left to add what happened.</p></section>}
     </div>
+    {totals}
   </div>;
 }
 
@@ -177,8 +187,9 @@ function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void 
   }
 
   return <section className="panel phase-panel">
-    <span className="page-eyebrow">{item.case_code}</span>
+    <span className="page-eyebrow">Selected case</span>
     <h2 data-user-content>{item.title}</h2>
+    <p>Add each thing that happened as its own incident. Short notes are fine.</p>
     <form className="phase-form" onSubmit={addIncident}>
       <label>Incident title<input name="title" required maxLength={180} /></label>
       <label>Incident type<select name="type">
@@ -188,13 +199,15 @@ function IncidentPanel({ item, onChanged }: { item: Case; onChanged: () => void 
       </select></label>
       <label>Platform (optional)<input name="platform" maxLength={64} /></label>
       <label>Date and time (optional)<input name="occurred_at" type="datetime-local" /></label>
-      <button className="button" disabled={busy || loading}>Add incident</button>
+      <button className="button" disabled={busy || loading}>{busy ? "Saving…" : "Add incident"}</button>
     </form>
     <h3>Saved incidents</h3>
-    <Link className="soft-button" to={`/app/attack-chain?case=${item.id}`}>Open case graph</Link>
-    <Link className="soft-button" to={`/app/reports?case=${item.id}`}>Prepare a report</Link>
+    <div className="vault-row">
+      <Link className="soft-button" to={`/app/attack-chain?case=${item.id}`}>See connections</Link>
+      <Link className="soft-button" to={`/app/reports?case=${item.id}`}>Make a report for this case</Link>
+    </div>
     {notice && <p role="alert" className="phase-error">{notice}</p>}
-    {loading ? <p role="status">Loading incidents…</p> : !incidents.length && !notice && <p>No incidents recorded.</p>}
+    {loading ? <p role="status">Loading incidents…</p> : !incidents.length && !notice && <p className="empty-state">No incidents yet. Use the form above to add the first one.</p>}
     <ul className="phase-list">{incidents.map((incident) => <li key={incident.id}>
       <strong data-user-content>{incident.title}</strong><small>{incident.incident_type.replace(/_/g, " ")}{incident.platform && ` · ${incident.platform}`}</small>
     </li>)}</ul>

@@ -120,9 +120,10 @@ export function OfflineWorkspace({ language }: { language: Language }) {
   const auth = useAuth();
   return <main className="page reporting-workspace" id="main-content">
     <header className="vault-row"><h1>Offline workspace</h1><QuickExit /></header>
-    <p role="status">{online ? "You are online." : "You are offline. Server features are unavailable."}</p>
-    <p>Local inspection works without an account. A fresh offline launch cannot restore a private session. Sign in online to open your vault.</p>
-    <nav aria-label="Offline navigation"><Link to="/">Home</Link>{" · "}{auth.user ? <Link to="/app/vault">Evidence Vault</Link> : <Link to="/login">Sign in</Link>}</nav>
+    <p role="status" className={online ? "status-note" : "status-note is-offline"}>{online ? "You are online." : "You are offline. Server features are unavailable."}</p>
+    <p>You can use the tools on this page without signing in or going online. To open your Evidence Vault, sign in while you are online.</p>
+    <nav aria-label="Offline navigation" className="vault-row">{auth.user ? <Link className="soft-button" to="/app/vault">Evidence Vault</Link> : <Link className="soft-button" to="/login">Sign in</Link>}
+      <Link className="soft-button" to="/">Home</Link></nav>
     <OfflineLibrary language={language} manage={Boolean(auth.user)} />
     <section className="panel phase-panel"><h2>Local privacy checklist</h2>
       <p>These checkmarks are kept for this visit.</p>

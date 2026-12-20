@@ -125,10 +125,10 @@ test("Learning Hub and Legal Resources fall back to the saved copy when the serv
     await page.getByRole("button", { name: "Save library for offline use" }).click();
     await expect(page.getByText("The library was saved in English, Sinhala and Tamil.")).toBeVisible();
     await page.getByRole("link", { name: "Manage saved copies" }).click();
-    await expect(page.getByRole("heading", { name: "Integrations", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Optional features", level: 1 })).toBeVisible();
 
     await context.setOffline(true);
-    await page.getByRole("link", { name: "Legal Resources" }).click();
+    await page.getByRole("link", { name: "Legal help" }).click();
     await expect(page.getByText("The server cannot be reached, so this is the copy saved on this device.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Police emergency service" })).toBeVisible();
 

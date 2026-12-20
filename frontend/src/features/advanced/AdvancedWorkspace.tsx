@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, NavLink } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, openOriginal, type CaseChoice, type IncidentChoice, type VaultItem } from "../vault/evidence";
 import { validateBytes } from "../vault/files";
@@ -10,7 +10,7 @@ type Preview = { model_version: string; provider: string; findings: { category: 
 type Decision = { category: string; status: "accepted" | "edited" | "rejected"; replacement_category?: string };
 type VaultAccess = { items: VaultItem[]; owner: string; vaultKey: CryptoKey; signal: AbortSignal };
 type Model = { files_available: boolean; model_version: string; processor: string };
-const headings = { image: "Deepfake Scan", profile: "Impersonation Watch", conversation: "Conversation patterns" };
+const headings = { image: "Check a photo", profile: "Check a fake profile", conversation: "Check a conversation" };
 const corrections: Record<Mode, string[]> = {
   image: ["model_manipulation_signal", "model_lower_signal", "model_inconclusive"],
   profile: ["similar_handle", "profile_difference", "copied_image_report", "identity_misuse_report",
@@ -175,10 +175,10 @@ export function AdvancedWorkspace({ mode, vault }: { mode: Mode; vault?: VaultAc
   }
   return <section className="panel phase-panel reporting-workspace">
     <h1>{headings[mode]}</h1>
-    <nav aria-label="Advanced detection">
-      <Link to="/app/module/deepfake-scan">Face-image screening</Link>{" · "}
-      <Link to="/app/module/impersonation-watch">Profile assessment</Link>{" · "}
-      <Link to="/app/module/conversation-patterns">Conversation assessment</Link>
+    <nav className="sub-nav" aria-label="Other checks">
+      <NavLink to="/app/module/deepfake-scan">Photo</NavLink>
+      <NavLink to="/app/module/impersonation-watch">Profile</NavLink>
+      <NavLink to="/app/module/conversation-patterns">Conversation</NavLink>
     </nav>
     {mode === "image" ? <><p>Experimental trained-model screening for a single cropped face image. Use a still PNG or JPEG.
       MEDUSA processes the approved image, including any embedded metadata, in memory on its own backend. Image bytes are discarded after processing.
