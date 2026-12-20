@@ -247,3 +247,32 @@ def test_private_workflow_persistence_and_consent(clients):
     assert first.get(case_path, headers=renewed).status_code == 404
     deleted = first.request("DELETE", f"{BASE}/users/me", headers=renewed, json={"password": user_a["password"]})
     assert deleted.status_code == 204
+
+
+
+def test_quick_incident_creates_case_and_incident_atomically_and_checks_ownership(clients):
+    first, second, identity = clients
+    owner = bearer(register(first, identity()))
+    other = bearer(register(second, identity()))
+    endpoint = f"{BASE}/incidents/quick-record"
+    assert first.post(endpoint, json={"title": "Fictional record"}).status_code == 401
+    assert first.post(endpoint, headers=owner, json={"title": "  "}).status_code == 400
+    assert first.get(f"{BASE}/cases", headers=owner).json()["items"] == []
+    created = first.post(endpoint, headers=owner, json={"title": "Fictional record"})
+    assert created.status_code == 201, created.text
+    result = created.json()
+    case_id = result["case"]["id"]
+    assert result["case"]["title"] == result["incident"]["title"] == "Fictional record"
+    assert result["case"]["storage_mode"] == "device_only"
+    assert result["incident"]["case_id"] == case_id
+    assert result["incident"]["incident_type"] == "other"
+    assert second.post(endpoint, headers=other, json={"case_id": case_id, "title": "Fictional unauthorized"}).status_code == 404
+    assert second.get(f"{BASE}/cases", headers=other).json()["items"] == []
+    followup = first.post(endpoint, headers=owner, json={
+        "case_id": case_id, "title": "Fictional follow-up", "incident_type": "threat", "platform": "Instagram",
+    })
+    assert followup.status_code == 201
+    assert followup.json()["case"]["id"] == case_id
+    assert len(first.get(f"{BASE}/cases", headers=owner).json()["items"]) == 1
+    items = first.get(f"{BASE}/cases/{case_id}/incidents", headers=owner).json()["items"]
+    assert {item["title"] for item in items} == {"Fictional record", "Fictional follow-up"}

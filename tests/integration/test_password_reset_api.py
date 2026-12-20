@@ -138,3 +138,16 @@ def test_reset_endpoints_require_the_cookie_request_guard(clients, outbox):  # n
                      json={"token": "A" * 43, "password": NEW_PASSWORD}).status_code == 403
     assert ask(client, "not-an-email").status_code == 400
     assert outbox.sent == []
+
+
+def test_disabled_reset_is_unavailable_for_everyone(clients, monkeypatch):
+    from app.services.mail import DisabledMailProvider
+
+    client, _, identity = clients
+    user = identity()
+    register(client, user)
+    monkeypatch.setattr(auth, "mailer", DisabledMailProvider())
+    for email in (user["email"], identity()["email"]):
+        result = ask(client, email)
+        assert result.status_code == 503
+        assert result.json()["error"]["code"] == "RESET_UNAVAILABLE"

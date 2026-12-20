@@ -124,6 +124,12 @@ class IncidentCreate(Input):
     timestamp_source: TimestampSource = "user_reported"
 
 
+class QuickIncidentCreate(IncidentCreate):
+    title: CaseTitle
+    incident_type: Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}$")] = "other"
+    case_id: UUID | None = None
+
+
 class IncidentPatch(Patch):
     nullable_fields = {"platform", "user_notes_ciphertext", "occurred_at"}
     title: IncidentTitle | None = None

@@ -121,6 +121,7 @@ async def incidents(case_id: UUID, db: Db, actor: Current, pagination: Page):
 async def incident_log(
     db: Db, actor: Current, pagination: Page,
     case_id: UUID | None = None,
+    search: Annotated[str | None, Query(max_length=120)] = None,
     incident_type: Annotated[str | None, Query(pattern=r"^[a-z][a-z0-9_-]{0,47}$")] = None,
     review_status: schema.ReviewStatus | None = None,
     occurred_from: AwareDatetime | None = None,
@@ -134,9 +135,23 @@ async def incident_log(
         await service.get_case(db, actor.user_id, case_id)
     return await service.incident_log(
         db, actor.user_id, pagination,
-        case_id=case_id, incident_type=incident_type, review_status=review_status,
+        case_id=case_id, search=search, incident_type=incident_type, review_status=review_status,
         occurred_from=occurred_from, occurred_to=occurred_to, newest_first=order == "newest",
     )
+
+
+@router.post("/incidents/quick-record", status_code=201, tags=["Incidents"])
+async def quick_record(data: schema.QuickIncidentCreate, db: Db, actor: Current):
+    owner = actor.user_id
+    if data.case_id is None:
+        case = await service.create_case(db, owner, schema.CaseCreate(title=data.title))
+    else:
+        case = await service.get_case(db, owner, data.case_id)
+    incident_data = schema.IncidentCreate(**data.model_dump(exclude={"case_id"}))
+    incident = await service.create_incident(db, owner, case.id, incident_data)
+    await db.commit()
+    return {"case": service.fields(case, service.CASE_FIELDS),
+            "incident": service.fields(incident, service.INCIDENT_FIELDS)}
 
 
 @router.post("/cases/{case_id}/incidents", status_code=201, tags=["Incidents"])

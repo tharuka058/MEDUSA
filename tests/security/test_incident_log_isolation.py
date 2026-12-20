@@ -25,6 +25,7 @@ def test_incident_log_never_returns_another_accounts_incidents(clients, app_engi
     assert hidden not in {item["id"] for item in listed["items"]}
     assert "threat" not in listed["incident_types"]
     assert "Second account" not in str(listed)
+    assert first.get(f"{BASE}/incidents?search=Second", headers=owner).json()["items"] == []
 
     # A foreign case filter behaves like an unknown case, not an empty owned list.
     foreign = first.get(f"{BASE}/incidents?case_id={other_case}", headers=owner)

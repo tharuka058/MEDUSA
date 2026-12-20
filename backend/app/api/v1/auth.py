@@ -72,19 +72,23 @@ async def login(request: Request, response: Response, data: Login, db: Db):
 
 RESET_ACCEPTED = {
     "status": "accepted",
-    "message": "If an account uses that email, a link to choose a new password is on its way.",
+    "message": "If an account uses that email, a reset link may arrive shortly. Check your inbox and spam folder.",
 }
 
 
 @router.post("/password-reset/request", status_code=202, dependencies=[Depends(protect_cookie_request)])
 async def request_password_reset(request: Request, data: PasswordResetRequest, db: Db, background: BackgroundTasks):
     await limit(request, "reset_request")
+    if mailer.name == "disabled":
+        raise ApiError(503, "RESET_UNAVAILABLE", "Password reset is unavailable right now.")
     token = await service.request_password_reset(db, data)
     if token is not None:
         # The fragment keeps the token out of server logs and Referer headers.
         link = f"{settings.app_url}/reset-password#token={token}"
         background.add_task(mailer.send, mail.reset_message(data.email, link, data.language, settings))
     # Identical response either way, so it never reveals whether an account exists.
+    if mailer.name in {"console", "file"}:
+        return {"status": "accepted", "message": "Local test mode: no email is sent. If the account exists, the reset link is available in the local developer output."}
     return RESET_ACCEPTED
 
 

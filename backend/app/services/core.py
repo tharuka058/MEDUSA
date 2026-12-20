@@ -71,7 +71,7 @@ async def create_incident(db, owner, case_id, data):
 
 
 async def incident_log(
-    db, owner, pagination, *, case_id=None, incident_type=None, review_status=None,
+    db, owner, pagination, *, case_id=None, search=None, incident_type=None, review_status=None,
     occurred_from=None, occurred_to=None, newest_first=True,
 ):
     """Cross-case incident timeline. Undated incidents use the time they were recorded."""
@@ -97,6 +97,12 @@ async def incident_log(
     )
     if case_id is not None:
         query = query.where(Incident.case_id == case_id)
+    if search and (term := search.strip()):
+        query = query.where(or_(
+            Incident.title.icontains(term, autoescape=True),
+            Case.title.icontains(term, autoescape=True),
+            Incident.platform.icontains(term, autoescape=True),
+        ))
     if incident_type:
         query = query.where(Incident.incident_type == incident_type)
     if review_status:

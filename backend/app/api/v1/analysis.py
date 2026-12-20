@@ -17,6 +17,7 @@ from medusa_ai.text import Excerpt, fingerprint, minimize
 from medusa_ai.workflow import analyze
 
 from app.api.v1.dependencies import Current, Db, Page
+from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.database import set_rls_user_context
 from app.core.errors import ApiError
@@ -31,6 +32,7 @@ router = APIRouter(tags=["Harassment analysis"])
 base = "/cases/{case_id}/ai-runs"
 settings = get_settings()
 slots = asyncio.Semaphore(4)
+QUICK_CHECK_POLICY = "quick-check-v1"
 
 
 class RunRequest(Excerpt):
@@ -39,6 +41,11 @@ class RunRequest(Excerpt):
     consent_receipt_id: UUID
     preview_digest: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     incident_id: UUID | None = None
+
+
+class QuickCheckRequest(Excerpt):
+    consent_receipt_id: UUID
+    provider: Literal["local_rules"] = "local_rules"
 
 
 class Decision(Input):
@@ -102,6 +109,10 @@ async def active_consent(db, owner, case_id, data, *, lock=False):
         scope, ConsentReceipt.scope == "ai_text_analysis", ConsentReceipt.provider_disclosed == data.provider,
         ConsentReceipt.granted.is_(True), ConsentReceipt.revoked_at.is_(None), ConsentReceipt.granted_at <= now(),
     )
+    if case_id is None:
+        query = query.where(ConsentReceipt.policy_version == QUICK_CHECK_POLICY)
+    else:
+        query = query.where(ConsentReceipt.policy_version != QUICK_CHECK_POLICY)
     if lock:
         query = query.with_for_update(read=True)
     return bool(await db.scalar(query))
@@ -136,6 +147,21 @@ async def analysis_providers(db: Db, actor: Current):
         "external": {"name": external.name, "model": external.version} if external else None,
         "external_enabled": await external_opted_in(db, actor.user_id),
     }
+
+
+@router.post("/analysis/quick-check")
+async def quick_check(data: QuickCheckRequest, db: Db, actor: Current):
+    owner = actor.user_id
+    await rate_limit.enforce("analysis.quick_check", str(owner), 15)
+    if not await active_consent(db, owner, None, data, lock=True):
+        raise ApiError(403, "CONSENT_REQUIRED", "Approve the message check first.")
+    if slots.locked():
+        raise ApiError(429, "RATE_LIMITED", "Analysis is busy. Try again shortly.")
+    async with slots:
+        try:
+            return await analyze(data)
+        except TimeoutError:
+            raise ApiError(503, "ANALYSIS_UNAVAILABLE", "The check took too long. Try again.") from None
 
 
 @router.post(base + "/preview")
@@ -232,7 +258,7 @@ async def execute(db, owner, case_id, data, external):
         run.duration_ms = int((now() - started).total_seconds() * 1000)
         run.completed_at = now()
         await db.commit()
-        return payload(run, live=result)
+        return payload(run, live=result if run.status == "completed" else None)
     except (TimeoutError, IntegrityError):
         await db.rollback()
         await set_rls_user_context(db, owner)

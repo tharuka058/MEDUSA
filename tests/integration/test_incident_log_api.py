@@ -48,6 +48,8 @@ def test_incident_log_orders_filters_and_counts_links(clients):  # noqa: F811
     assert [item["id"] for item in log(client, owner, "?order=oldest")["items"]][:3] == [early, middle, late]
     assert [item["id"] for item in log(client, owner, f"?case_id={case_a}")["items"]] == [middle, early]
     assert [item["id"] for item in log(client, owner, "?incident_type=impersonation")["items"]] == [late]
+    assert [item["id"] for item in log(client, owner, "?search=REPEATED")["items"]] == [middle]
+    assert log(client, owner, "?search=%25")["items"] == []
     window = "?occurred_from=2026-01-15T00:00:00Z&occurred_to=2026-03-01T00:00:00Z"
     assert [item["id"] for item in log(client, owner, window)["items"]] == [middle]
 

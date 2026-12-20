@@ -178,7 +178,7 @@ def graph_view(case, rows):
     }
     concerns = valid_concerns(case.chain_snapshot, refs)
     return {
-        "incidents": [{**{key: getattr(row, key) for key in ("id", "title", "incident_type", "occurred_at", "platform")},
+        "incidents": [{**{key: getattr(row, key) for key in ("id", "title", "incident_type", "occurred_at", "created_at", "platform")},
                        "evidence_ids": sorted(evidence_ids[row.id]),
                        "reviewed_findings": observed_findings[row.id]} for row in incidents],
         "entities": [entity_view(entity) for entity in entities],

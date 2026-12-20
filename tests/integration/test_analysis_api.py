@@ -12,10 +12,10 @@ def case(client, headers):
     return response.json()["id"]
 
 
-def consent(client, headers, case_id, provider):
+def consent(client, headers, case_id, provider, policy="test-v1"):
     response = client.post(f"{BASE}/consent", headers=headers, json={
         "case_id": case_id, "scope": "ai_text_analysis", "purpose": "Fictional test",
-        "provider_disclosed": provider, "granted": True, "policy_version": "test-v1",
+        "provider_disclosed": provider, "granted": True, "policy_version": policy,
     })
     assert response.status_code == 201
     return response.json()["id"]
@@ -84,3 +84,29 @@ def test_external_requires_preview_active_case_consent_and_redacts(clients, monk
     assert calls == [preview["minimized_excerpt"]]
     assert response.json()["findings"]["source"] == "local_rules"
     assert response.json()["findings"]["fallback_reason"] == "classifier_unavailable"
+
+
+def test_quick_check_requires_owned_caseless_consent_and_creates_no_run(clients, migrator_engine):
+    first, second, identity = clients
+    account = register(first, identity()).json()
+    owner = {"Authorization": f"Bearer {account['access_token']}"}
+    other = bearer(register(second, identity()))
+    case_id = case(first, owner)
+    receipt = consent(first, owner, None, "local_rules", "quick-check-v1")
+    endpoint = f"{BASE}/analysis/quick-check"
+    data = {"approved_excerpt": "I will hurt you. Contact @fictional_handle.", "consent_receipt_id": receipt}
+    assert first.post(endpoint, json=data).status_code == 401
+    assert second.post(endpoint, headers=other, json=data).status_code == 403
+    assert first.post(endpoint, headers=owner, json={**data, "provider": "openai"}).status_code == 400
+    case_receipt = consent(first, owner, case_id, "local_rules")
+    assert first.post(endpoint, headers=owner, json={**data, "consent_receipt_id": case_receipt}).status_code == 403
+    assert first.post(f"{BASE}/cases/{case_id}/ai-runs", headers=owner, json=data).status_code == 403
+    checked = first.post(endpoint, headers=owner, json=data)
+    assert checked.status_code == 200
+    assert checked.json()["findings"][0]["quote"] == "I will hurt you"
+    assert "@fictional_handle" not in checked.text
+    with migrator_engine.connect() as conn:
+        assert conn.scalar(text("SELECT count(*) FROM ai_analysis_runs WHERE owner_user_id = :owner"),
+                           {"owner": account["user"]["id"]}) == 0
+    first.post(f"{BASE}/consent/{receipt}/revoke", headers=owner)
+    assert first.post(endpoint, headers=owner, json=data).status_code == 403
