@@ -4316,7 +4316,14 @@ label:has(> input[type="radio"]) {
 }
 
 /* Standalone links (not inside a sentence) get a full 44px tap area */
-:where(.page, .auth-panel, .offline-toolbar) :is(div, section, header, nav, article, footer, form, fieldset) > a:not([class]),
+/* Inline-block keeps the link's text flowing normally (a flex box would split child spans into columns). */
+:where(.page, .auth-panel, .offline-toolbar) :is(div, section, header, nav, article, footer, form, fieldset) > a:not([class]) {
+  display: inline-block;
+  min-height: var(--control-height);
+  padding-block: 10px;
+  line-height: 1.5;
+}
+
 .page-eyebrow:is(a),
 .landing-links a {
   display: inline-flex;
@@ -4344,6 +4351,8 @@ label:has(> input[type="radio"]) {
 /* Connection status shown as a small, calm badge */
 .status-note {
   display: inline-block;
+  justify-self: start;
+  width: fit-content;
   padding: var(--space-1) var(--space-3);
   color: var(--color-safe);
   font-size: var(--text-sm);
@@ -4370,6 +4379,13 @@ label:has(> input[type="radio"]) {
 .reminder-card h2 {
   margin-top: 0;
   color: var(--text);
+}
+
+/* A tool shown inside another page should not add a second set of page margins */
+.page .page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
 }
 
 /* Small phones: keep every top-bar control 44px tall without overflowing */
