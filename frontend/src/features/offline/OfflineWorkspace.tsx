@@ -6,6 +6,7 @@ import { QuickExit } from "../vault/PrivacyControls";
 import { lockEvidenceViews } from "../vault/privacy";
 import { useOnline } from "./network";
 import { OfflineLibrary } from "./LibraryPanel";
+import { EmergencyContactsSetup } from "../emergency/EmergencyAlert";
 
 type Language = "en" | "si" | "ta";
 
@@ -124,6 +125,7 @@ export function OfflineWorkspace({ language }: { language: Language }) {
     <p>You can use the tools on this page without signing in or going online. To open your Evidence Vault, sign in while you are online.</p>
     <nav aria-label="Offline navigation" className="vault-row">{auth.user ? <Link className="soft-button" to="/app/vault">Evidence Vault</Link> : <Link className="soft-button" to="/login">Sign in</Link>}
       <Link className="soft-button" to="/">Home</Link></nav>
+    <EmergencyContactsSetup />
     <OfflineLibrary language={language} manage={Boolean(auth.user)} />
     <section className="panel phase-panel"><h2>Local privacy checklist</h2>
       <p>These checkmarks are kept for this visit.</p>

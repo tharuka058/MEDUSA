@@ -4464,6 +4464,111 @@ label:has(> input[type="radio"]) {
   }
 }
 
+/* SOS danger alert: always in the same corner, on every page, online and offline */
+.sos-button {
+  position: fixed;
+  z-index: 30;
+  right: 24px;
+  bottom: 22px;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  font-size: var(--text-md);
+  font-weight: 800;
+  letter-spacing: .04em;
+  background: var(--color-danger);
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  box-shadow: 0 10px 28px rgba(180,35,74,.45);
+  cursor: pointer;
+}
+
+.sos-button:hover {
+  background: #8F1D3A;
+}
+
+.sos-button:focus-visible {
+  outline: 3px solid var(--color-text);
+  outline-offset: 3px;
+}
+
+[data-theme="dark"] .sos-button {
+  color: #2B2033;
+  border-color: #2B2033;
+}
+
+/* On phones the assistant button sits bottom-right, so SOS moves to bottom-left and content keeps clear of both */
+@media (max-width: 820px) {
+  .sos-button {
+    right: auto;
+    left: 18px;
+    bottom: 18px;
+  }
+}
+
+/* Leave room at the end of every page so the SOS button never hides the last control */
+.app-main,
+.offline-toolbar ~ main {
+  padding-bottom: 104px;
+}
+
+@media print {
+  .sos-button {
+    display: none !important;
+  }
+}
+
+.emergency-dialog {
+  width: min(34rem, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+}
+
+.emergency-dialog textarea {
+  width: 100%;
+}
+
+.emergency-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+}
+
+.emergency-actions a,
+.emergency-actions a:hover {
+  text-decoration: none;
+}
+
+.emergency-recipients {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.emergency-setup-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.emergency-setup-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.emergency-setup-list li > span {
+  overflow-wrap: anywhere;
+}
+
 /* Small phones: keep every top-bar control 44px tall without overflowing */
 @media (max-width: 400px) {
   .topbar-tools {

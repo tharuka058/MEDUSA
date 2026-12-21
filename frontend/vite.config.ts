@@ -50,7 +50,7 @@ export default defineConfig({
       'Referrer-Policy': 'no-referrer',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
-      'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self)',
     },
   },
   plugins: [react(), tailwindcss(), ocrAssets(), {

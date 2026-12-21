@@ -4,6 +4,7 @@ import { EvidenceVault } from "../features/vault/Vault";
 import { PrivacyControls, PrivacyProvider, QuickExit } from "../features/vault/PrivacyControls";
 import { lockEvidenceViews, QUICK_EXIT_EVENT } from "../features/vault/privacy";
 import { useOnline } from "../features/offline/network";
+import { EmergencyAlertButton } from "../features/emergency/EmergencyAlert";
 import { AuthPage } from "../features/auth/AuthPage";
 import { Protected, useAuth } from "../features/auth/session";
 import { CaseDashboard } from "../features/cases/CaseDashboard";
@@ -297,6 +298,7 @@ function AppShell() {
         <section className="page"><h1>You're offline</h1>
           <p>This page needs an internet connection. Your Evidence Vault still works on this device.</p><Link className="button" to="/app/vault">Open Evidence Vault</Link></section>}
     </main>
+    <EmergencyAlertButton language={language} />
   </div>;
 }
 
@@ -311,7 +313,7 @@ function OfflineRoute() {
     <label>Language<select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
       <option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option>
     </select></label><ThemeButton theme={theme} setTheme={setTheme} />
-  </div><OfflineWorkspace language={language} /></>;
+  </div><OfflineWorkspace language={language} /><EmergencyAlertButton language={language} /></>;
 }
 
 function ShieldVisual() {

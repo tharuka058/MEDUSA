@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CheckInReminders, VerificationBadge, VerificationPanel, type VerificationStatus } from "./ContactVerification";
+import { EmergencyContactsSetup } from "../emergency/EmergencyAlert";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
@@ -276,6 +277,7 @@ export function TrustedCircle() {
   }
   return <div className="page reporting-workspace">{confirmDialog}<header><h1>Trusted Circle</h1>
     <p>Keep contact aliases and prepare a message you can share yourself. Contacts are selected by you and MEDUSA sends nothing.</p></header>
+    <EmergencyContactsSetup suggestions={contacts?.map((contact) => contact.alias) ?? []} />
     <div className="phase-workspace">
       <section className="panel phase-panel"><h2>Your contacts</h2>
         <button className="soft-button" disabled={busy || !contacts} onClick={() => edit(null)}>New contact</button>
