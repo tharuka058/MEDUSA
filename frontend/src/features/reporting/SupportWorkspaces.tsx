@@ -67,7 +67,7 @@ function localTime(value: string | null) {
 }
 
 export function RecoveryWorkspace() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [cases, setCases] = useState<CaseChoice[] | null>(null);
   const [caseId, setCase] = useState(params.get("case") ?? "");
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -79,12 +79,19 @@ export function RecoveryWorkspace() {
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const request = new AbortController();
-    getChoices<CaseChoice>("/cases", request.signal).then(setCases)
-      .catch(() => { if (!request.signal.aborted) setError("Cases could not be loaded."); });
+    getChoices<CaseChoice>("/cases", request.signal).then((items) => {
+      setCases(items);
+      // With only one case there is nothing to choose, so open it straight away.
+      if (items.length === 1) setCase((current) => current || items[0].id);
+    }).catch(() => { if (!request.signal.aborted) setError("Cases could not be loaded."); });
     return () => request.abort();
   }, []);
   useEffect(() => {
-    const timer = window.setInterval(() => setClock(Date.now()), 30_000);
+    // Keep the chosen case in the address so a reload reopens the same plan.
+    if (caseId && params.get("case") !== caseId) setParams({ case: caseId }, { replace: true });
+  }, [caseId, params, setParams]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 10_000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -107,9 +114,29 @@ export function RecoveryWorkspace() {
     } catch { setError("Your recovery plan could not be saved. Try again."); }
     finally { setBusy(false); }
   }
+  async function updateReminder(next: string | null, message: string) {
+    if (!plan) return;
+    setBusy(true); setError(""); setStatus("");
+    try {
+      const updated = await api<Plan>(`/cases/${caseId}/recovery`, send("PATCH", { ...plan, reminder_at: next }));
+      setPlan(updated); setSavedReminder(updated.reminder_at); setReminder(localTime(updated.reminder_at)); setStatus(message);
+    } catch { setError("The reminder could not be changed. Try again."); }
+    finally { setBusy(false); }
+  }
+  const due = !!plan && !!savedReminder && new Date(savedReminder).getTime() <= clock;
   const completed = Object.values(plan?.checklist ?? {}).filter(Boolean).length;
   return <div className="page reporting-workspace">
     <header><h1>Recovery Centre</h1><p>Decide what feels safe and manageable today. You can skip any step.</p></header>
+    {due && plan && <section className="reminder-card" role="alert" aria-label="Recovery reminder">
+      <h2>It's time for your next step</h2>
+      {plan.next_step ? <p data-user-content>{plan.next_step}</p> : <p>Look at your recovery plan below when you feel ready.</p>}
+      <p>There is no rush. Do it only if it feels safe right now.</p>
+      <div className="vault-row">
+        <button className="soft-button" disabled={busy} onClick={() => void updateReminder(null, "Reminder cleared.")}>Done, clear reminder</button>
+        <button className="soft-button" disabled={busy}
+          onClick={() => void updateReminder(new Date(Date.now() + 3_600_000).toISOString(), "We will remind you again in 1 hour.")}>Remind me in 1 hour</button>
+      </div>
+    </section>}
     <div className="recovery-hero"><div className="recovery-hero-copy"><h2>Your next step</h2>
       <p>You can save a private checklist for each case and return to it when you are ready.</p>
       <Link to="/app/module/legal-resources">Browse support resources</Link><Link to="/app/module/trusted-circle">Open Trusted Circle</Link>
@@ -119,10 +146,10 @@ export function RecoveryWorkspace() {
       {!cases && !error && <p role="status">Loading cases…</p>}
       {cases?.length === 0 && <p><Link to="/app">Create a case</Link> to save a recovery plan.</p>}
       <label>Recovery case<select value={caseId} disabled={busy} onChange={(event) => {
+        if (event.target.value === caseId) return;
         setPlan(null); setStatus(""); setError(""); setSavedReminder(null); setCase(event.target.value);
       }}><option value="">Choose a case</option>{cases?.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       {caseId && !plan && !error && <p role="status">Loading plan…</p>}
-      {savedReminder && new Date(savedReminder).getTime() <= clock && <p role="status">Your recovery reminder is due. You can reschedule or clear it.</p>}
       {plan && <form className="phase-form" onSubmit={save}><fieldset><legend>Account security and evidence checklist</legend>
         <p>{completed} of {Object.keys(steps).length} completed</p>
         {(Object.entries(steps) as [Step, string][]).map(([key, label]) => <label className="report-check" key={key}>
@@ -131,7 +158,8 @@ export function RecoveryWorkspace() {
           })} />{label}</label>)}</fieldset>
         <label>My next step<textarea value={plan.next_step} maxLength={500} onChange={(event) => setPlan({ ...plan, next_step: event.target.value })} /></label>
         <label>Optional in-app reminder<input type="datetime-local" value={reminder} onChange={(event) => setReminder(event.target.value)} /></label>
-        <p>Reminders appear here when the Recovery Centre is open. Leave the date blank to disable the reminder.</p>
+        <p>Reminders appear at the top of this page while the Recovery Centre is open. Leave the date blank to turn the reminder off.</p>
+        {savedReminder && !due && <p className="page-next">Reminder set for <strong>{new Date(savedReminder).toLocaleString()}</strong></p>}
         <button className="button" disabled={busy}>Save recovery plan</button></form>}
       {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
     </section>

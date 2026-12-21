@@ -12,7 +12,7 @@ def entry(slug, kind, name, source, url, explanation, limitations, *, jurisdicti
 META = "https://en-gb.facebook.com/business/learn/lessons/scammer-protection"
 PLATFORM = "Platform rules and available menus vary. A report may lead to a review; removal is discretionary."
 DIRECTORY = (
-    entry("emergency", "support", "Police emergency service", "Sri Lanka Police", "https://www.police.lk/?page_id=1334",
+    entry("emergency", "support", "Police emergency service", "Sri Lanka Police", "https://police.lk/",
           "Sri Lanka Police lists 119 for police emergencies.",
           "Use the emergency service for immediate danger."),
     entry("cert", "support", "Sri Lanka CERT", "Sri Lanka CERT", "https://cert.gov.lk/report_incident",

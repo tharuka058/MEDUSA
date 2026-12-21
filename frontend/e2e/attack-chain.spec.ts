@@ -313,6 +313,16 @@ test("turns fictional case records and reviewed findings into inspectable relati
     await page.reload();
     await page.getByLabel("Recovery case").selectOption(id);
     await expect(page.getByLabel("My next step")).toHaveValue("Review fictional sessions");
+    // A reminder that is already due shows at the top of the page, and the person can clear it.
+    await page.getByLabel("Optional in-app reminder").fill("2026-01-01T09:00");
+    await page.getByRole("button", { name: "Save recovery plan" }).click();
+    const reminder = page.getByRole("alert", { name: "Recovery reminder" });
+    await expect(reminder.getByText("Review fictional sessions")).toBeVisible();
+    await page.reload();
+    await expect(reminder).toBeVisible();
+    await reminder.getByRole("button", { name: "Done, clear reminder" }).click();
+    await expect(page.getByText("Reminder cleared.")).toBeVisible();
+    await expect(reminder).toBeHidden();
 
     await page.getByRole("link", { name: "Trusted Circle", exact: true }).click();
     const fictionalChannel = "fictional-contact@example.org";

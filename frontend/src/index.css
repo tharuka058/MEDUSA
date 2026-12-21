@@ -4357,6 +4357,21 @@ label:has(> input[type="radio"]) {
   background: var(--color-warning-soft);
 }
 
+/* A due reminder: noticeable but calm */
+.reminder-card {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-warning-soft);
+  border: 1px solid var(--color-warning);
+  border-left-width: 6px;
+  border-radius: var(--radius-md);
+}
+
+.reminder-card h2 {
+  margin-top: 0;
+  color: var(--text);
+}
+
 /* Small phones: keep every top-bar control 44px tall without overflowing */
 @media (max-width: 400px) {
   .topbar-tools {
