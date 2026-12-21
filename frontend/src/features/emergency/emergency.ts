@@ -39,36 +39,50 @@ export function saveContacts(contacts: EmergencyContact[]) {
   window.dispatchEvent(new Event("medusa-emergency-contacts"));
 }
 
-const wording: Record<Language, { alert: string; place: string; noPlace: string; detail: string }> = {
+const wording: Record<Language, { alert: string; place: string; detail: string }> = {
   en: {
     alert: "EMERGENCY: I am in danger and need help now. Please call me or come to me.",
     place: "My location:",
-    noPlace: "My location could not be found. Please call me.",
     detail: "accuracy about",
   },
   si: {
     alert: "හදිසි අවස්ථාවක්: මම අනතුරක සිටිමි, මට දැන්ම උදව් අවශ්‍යයි. කරුණාකර මට කතා කරන්න හෝ මා ළඟට එන්න.",
     place: "මගේ ස්ථානය:",
-    noPlace: "මගේ ස්ථානය සොයාගත නොහැකි විය. කරුණාකර මට කතා කරන්න.",
     detail: "නිරවද්‍යතාව ආසන්න වශයෙන්",
   },
   ta: {
     alert: "அவசரம்: நான் ஆபத்தில் இருக்கிறேன், எனக்கு இப்போதே உதவி தேவை. தயவுசெய்து என்னை அழைக்கவும் அல்லது என்னிடம் வரவும்.",
     place: "என் இருப்பிடம்:",
-    noPlace: "என் இருப்பிடத்தைக் கண்டறிய முடியவில்லை. தயவுசெய்து என்னை அழைக்கவும்.",
     detail: "துல்லியம் சுமார்",
   },
 };
 
-/** The alert text. Coordinates are written out as well as a map link, so they are useful even without internet. */
-export function alertMessage(language: Language, fix: Fix | null) {
+/** The editable part of the alert. Location is kept apart and added only when the message is prepared. */
+export function alertBody(language: Language) {
+  return (wording[language] ?? wording.en).alert;
+}
+
+/** The location lines. Coordinates are written out as well as a map link, so they help even without internet. */
+export function locationLines(language: Language, fix: Fix) {
   const words = wording[language] ?? wording.en;
-  if (!fix) return `${words.alert}\n${words.noPlace}`;
   const latitude = fix.latitude.toFixed(5);
   const longitude = fix.longitude.toFixed(5);
   const time = new Date(fix.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  return `${words.alert}\n${words.place} https://maps.google.com/?q=${latitude},${longitude}\n` +
+  return `${words.place} https://maps.google.com/?q=${latitude},${longitude}\n` +
     `(${latitude}, ${longitude}; ${words.detail} ${Math.round(fix.accuracy)} m; ${time})`;
+}
+
+/** The final text: the user's own words, then the location only if it was found and she chose to include it. */
+export function composeMessage(body: string, language: Language, fix: Fix | null) {
+  const text = body.trim();
+  return fix ? `${text}\n${locationLines(language, fix)}` : text;
+}
+
+/** 0771234567 -> 077 ••• •567. Numbers stay hidden on screen unless the user asks to see them. */
+export function maskPhone(phone: string) {
+  const digits = cleanPhone(phone);
+  if (digits.length <= 6) return "•".repeat(digits.length);
+  return `${digits.slice(0, 3)} ••• •${digits.slice(-3)}`;
 }
 
 /** An sms: link with every recipient and the text filled in. iPhones need a different form for several numbers. */

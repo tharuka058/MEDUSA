@@ -1,0 +1,169 @@
+/* SOS danger alert dialog: large, one-handed controls on phones. Uses the shared MEDUSA design tokens. */
+.sos-dialog {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.sos-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sos-dialog-head h2 {
+  margin: 0;
+}
+
+.sos-disclaimer {
+  margin: 0;
+  padding: var(--space-3);
+  color: var(--color-text);
+  font-weight: 600;
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+}
+
+.sos-hotlines,
+.sos-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sos-hotlines a,
+.sos-hotlines a:hover {
+  flex: 1 1 12rem;
+  min-height: 48px;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.sos-big {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--text-lg);
+}
+
+.sos-countdown {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.sos-countdown p {
+  margin: 0;
+}
+
+.sos-ring {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: grid;
+  place-items: center;
+}
+
+.sos-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.sos-ring circle {
+  fill: none;
+  stroke-width: 10;
+}
+
+.sos-ring-track {
+  stroke: var(--color-danger-soft);
+}
+
+.sos-ring-progress {
+  stroke: var(--color-danger);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear;
+}
+
+.sos-ring strong {
+  font-size: 3rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.sos-recipients {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.sos-recipients legend {
+  padding-inline: var(--space-1);
+  font-weight: 700;
+}
+
+.sos-recipient {
+  min-height: 48px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.sos-recipient input {
+  width: 22px;
+  height: 22px;
+}
+
+.sos-number {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sos-include {
+  min-height: 48px;
+  align-items: center;
+  font-weight: 700;
+}
+
+.sos-include input {
+  width: 22px;
+  height: 22px;
+}
+
+.sos-location {
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+}
+
+.sos-location p {
+  margin: 0;
+}
+
+.sos-location-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--text-sm);
+}
+
+.sos-dialog .emergency-actions a.button,
+.sos-dialog .emergency-actions button {
+  min-height: 48px;
+}
+
+.sos-dialog button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sos-ring-progress {
+    transition: none;
+  }
+}
