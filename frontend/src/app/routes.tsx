@@ -15,7 +15,6 @@ import {
   createBrowserRouter,
   Link,
   Navigate,
-  NavLink,
   Outlet,
   useLocation,
   useParams,
@@ -108,7 +107,7 @@ type IconName =
   | "grid" | "scan" | "network" | "vault" | "heart" | "shield" | "eye"
   | "spark" | "user" | "pin" | "activity" | "map" | "plan" | "users"
   | "file" | "scale" | "learn" | "link" | "settings" | "moon" | "sun"
-  | "bell" | "lock" | "arrow" | "check" | "upload" | "menu" | "close" | "home";
+  | "bell" | "lock" | "arrow" | "check" | "upload" | "menu" | "close" | "home" | "chevron";
 
 const paths: Record<IconName, ReactNode> = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></>,
@@ -138,6 +137,7 @@ const paths: Record<IconName, ReactNode> = {
   check: <path d="m5 12 4 4L19 6"/>,
   upload: <><path d="M12 16V3M7 8l5-5 5 5"/><path d="M4 15v5h16v-5"/></>,
   menu: <path d="M4 7h16M4 12h16M4 17h16"/>,
+  chevron: <path d="m6 9 6 6 6-6"/>,
   close: <path d="m6 6 12 12M18 6 6 18"/>,
   home: <><path d="m3 11 9-8 9 8"/><path d="M5 10v11h14V10M9 21v-7h6v7"/></>,
 };
@@ -165,26 +165,26 @@ type NavItem = { label: string; path: string; icon: IconName };
 
 // The sidebar groups pages by what the person is trying to do. Older paths that open the same screens
 // (harassment-radar, threat-map, doxxing-defense, settings, safety-plan) still work but are not listed twice.
-const navGroups: { title: string; items: NavItem[] }[] = [
+const navGroups: { title: string; icon?: IconName; items: NavItem[] }[] = [
   { title: "Start here", items: [{ label: "Dashboard", path: "/app", icon: "grid" }] },
-  { title: "Something happened", items: [
+  { title: "Something happened", icon: "activity", items: [
     { label: "Check messages", path: "/app/detection", icon: "scan" },
     { label: "Evidence Vault", path: "/app/vault", icon: "vault" },
     { label: "Incident Log", path: "/app/module/incident-log", icon: "file" },
     { label: "Connect incidents", path: "/app/attack-chain", icon: "network" },
     { label: "Prepare a report", path: "/app/reports", icon: "plan" },
   ] },
-  { title: "Check something", items: [
+  { title: "Check something", icon: "scan", items: [
     { label: "Check a photo", path: "/app/module/deepfake-scan", icon: "eye" },
     { label: "Check a fake profile", path: "/app/module/impersonation-watch", icon: "user" },
     { label: "Check before sharing", path: "/app/module/identity-shield", icon: "shield" },
   ] },
-  { title: "Stay safer", items: [
+  { title: "Stay safer", icon: "shield", items: [
     { label: "Privacy checklist", path: "/app/module/account-monitor", icon: "activity" },
     { label: "If your details leak", path: "/app/module/exposure-response", icon: "pin" },
     { label: "Learning Hub", path: "/app/module/learning-hub", icon: "learn" },
   ] },
-  { title: "Get support", items: [
+  { title: "Get support", icon: "heart", items: [
     { label: "Recovery Centre", path: "/app/recovery", icon: "heart" },
     { label: "Trusted Circle", path: "/app/module/trusted-circle", icon: "users" },
     { label: "Legal help", path: "/app/module/legal-resources", icon: "scale" },
@@ -195,6 +195,76 @@ const navGroups: { title: string; items: NavItem[] }[] = [
     { label: "Offline tools", path: "/offline", icon: "settings" },
   ] },
 ];
+
+const sidebarAliases: Record<string, string> = {
+  "/app/module/harassment-radar": "/app/detection",
+  "/app/module/threat-map": "/app/attack-chain",
+  "/app/module/intelligence-graph": "/app/attack-chain",
+  "/app/module/doxxing-defense": "/app/module/identity-shield",
+  "/app/module/privacy-audit": "/app/module/account-monitor",
+  "/app/module/safety-plan": "/app/recovery",
+  "/app/module/settings": "/app/privacy",
+};
+
+function SidebarNavigation() {
+  const { pathname, key } = useLocation();
+  const path = pathname.toLowerCase().replace(/\/+$/, "");
+  const current = sidebarAliases[path] ?? path;
+  const active = navGroups.find(group => group.icon && group.items.some(item => item.path === current));
+  const [expanded, setExpanded] = useState(active);
+  const nav = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    setExpanded(active);
+  }, [key, active]);
+
+  useLayoutEffect(() => {
+    const element = nav.current;
+    if (!element) return;
+    // Scroll only this menu, never the page underneath the mobile drawer.
+    const reveal = (event?: TransitionEvent) => {
+      if (event && event.propertyName !== "grid-template-rows") return;
+      const target = element.querySelector<HTMLElement>('button[aria-expanded="true"]') ??
+        element.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!target || target.closest("[inert]")) return;
+      const bounds = element.getBoundingClientRect();
+      const header = target.getBoundingClientRect();
+      const bottom = target.parentElement!.getBoundingClientRect().bottom;
+      if (header.top < bounds.top) element.scrollTop += header.top - bounds.top;
+      else if (bottom > bounds.bottom) element.scrollTop += Math.min(header.top - bounds.top, bottom - bounds.bottom);
+    };
+    reveal();
+    element.addEventListener("transitionend", reveal);
+    return () => element.removeEventListener("transitionend", reveal);
+  }, [expanded, key]);
+
+  function renderGroup(group: typeof navGroups[number]) {
+      const links = <ul>{group.items.map(item => {
+        const selected = item.path === current;
+        return <li key={item.path}><Link to={item.path} className={selected ? "active" : undefined}
+          aria-current={selected ? "page" : undefined}>
+          <Icon name={item.icon}/><span>{item.label}</span>
+        </Link></li>;
+      })}</ul>;
+      if (!group.icon) return <div className="nav-group" key={group.title}>
+        <p className="nav-label">{group.title}</p>{links}
+      </div>;
+      const show = group === expanded;
+      const id = "nav-panel-" + group.icon;
+      return <div key={group.title} className="nav-group">
+        <button type="button" className="nav-toggle" aria-expanded={show} aria-controls={id}
+          onClick={() => setExpanded(show ? undefined : group)}>
+          <Icon name={group.icon}/><span>{group.title}</span><Icon name="chevron"/>
+        </button>
+        <div className="nav-panel" id={id} inert={!show} aria-hidden={!show}>{links}</div>
+      </div>;
+  }
+
+  return <nav className="module-nav" aria-label="MEDUSA modules">
+    <div className="nav-primary" ref={nav}>{navGroups.slice(0, -1).map(renderGroup)}</div>
+    <div className="nav-settings">{renderGroup(navGroups[navGroups.length - 1])}</div>
+  </nav>;
+}
 
 function ThemeButton({ theme, setTheme }: { theme: Theme; setTheme: (v: Theme) => void }) {
   return <button className="icon-button" onClick={() => setTheme(theme === "light" ? "dark" : "light")} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>
@@ -260,16 +330,8 @@ function AppShell() {
     <a className="skip-link" href="#main-content">Skip to main content</a>
     <aside id="workspace-navigation" className={`sidebar ${open ? "is-open" : ""}`}>
       <div className="sidebar-top"><Logo/><button ref={closeMenu} className="mobile-close" onClick={dismissMenu} aria-label="Close navigation"><Icon name="close"/></button></div>
-      <nav className="module-nav" aria-label="MEDUSA modules">
-        {navGroups.map((group) => <div className="nav-group" key={group.title}>
-          <p className="nav-label">{group.title}</p>
-          <ul>
-            {group.items.map((item) => <li key={item.path}><NavLink end={item.path === "/app"} to={item.path} className={({ isActive }) => isActive ? "active" : ""}>
-              <Icon name={item.icon}/><span>{item.label}</span>
-            </NavLink></li>)}
-          </ul>
-        </div>)}
-      </nav>
+      <SidebarNavigation/>
+      {open && <QuickExit/>}
       <label className="sidebar-language">Language<select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
         <option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option>
       </select></label>
@@ -280,7 +342,7 @@ function AppShell() {
         <button ref={openMenu} className="mobile-menu icon-button" onClick={() => setOpen(true)} aria-label="Open navigation"
           aria-expanded={open} aria-controls="workspace-navigation"><Icon name="menu"/></button>
         <div className="mobile-brand"><Logo compact/></div>
-        <QuickExit />
+        {!open && <QuickExit />}
         <div className="topbar-tools">
           <label className="language"><span className="sr-only">Language</span><select aria-label="Language" value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="en">English</option><option value="si">සිංහල</option><option value="ta">தமிழ்</option></select></label>
           <ThemeButton theme={theme} setTheme={setTheme}/>

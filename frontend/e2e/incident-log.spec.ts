@@ -16,6 +16,7 @@ test("records a short incident directly from the incident log", async ({ page, c
   try {
     await page.goto("/app");
     await expect(page.getByRole("heading", { name: "Welcome, Fictional Tester" })).toBeVisible();
+    await page.locator(".module-nav").getByRole("button", { name: "Something happened", exact: true }).click();
     await page.getByRole("link", { name: "Incident Log" }).click();
     await expect(page.getByRole("heading", { name: "Incident Log", level: 1 })).toBeVisible();
     await expect(page.locator(".topbar-tools .companion-launcher")).toHaveCSS("position", "static");
@@ -77,6 +78,7 @@ test("lists incidents across cases, filters them and links into the graph and va
     await page.goto("/app");
     await expect(page.getByRole("heading", { name: "Welcome, Fictional Tester" })).toBeVisible();
 
+    await page.locator(".module-nav").getByRole("button", { name: "Something happened", exact: true }).click();
     await page.getByRole("link", { name: "Incident Log" }).click();
     await expect(page.getByRole("heading", { name: "Incident Log", level: 1 })).toBeVisible();
     const filterPanel = page.locator(".incident-log-filters");

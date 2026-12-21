@@ -128,10 +128,12 @@ test("Learning Hub and Legal Resources fall back to the saved copy when the serv
     await expect(page.getByRole("heading", { name: "Optional features", level: 1 })).toBeVisible();
 
     await context.setOffline(true);
+    await page.locator(".module-nav").getByRole("button", { name: "Get support", exact: true }).click();
     await page.getByRole("link", { name: "Legal help" }).click();
     await expect(page.getByText("The server cannot be reached, so this is the copy saved on this device.")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Police emergency service" })).toBeVisible();
 
+    await page.locator(".module-nav").getByRole("button", { name: "Stay safer", exact: true }).click();
     await page.getByRole("link", { name: "Learning Hub" }).click();
     await expect(page.getByText("The server cannot be reached, so this is the copy saved on this device.")).toBeVisible();
     await page.getByRole("button", { name: "Online harassment", exact: true }).click();

@@ -104,6 +104,7 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await expect(page.getByAltText("Selected photo preview")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "SafeShare" })).toHaveCount(0);
 
+    await page.locator(".module-nav").getByRole("button", { name: "Stay safer", exact: true }).click();
     await page.getByRole("link", { name: "Privacy checklist", exact: true }).click();
     const audit = page.getByRole("combobox", { name: /Check live location/ });
     await audit.selectOption("done");
