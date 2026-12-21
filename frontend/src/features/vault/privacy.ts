@@ -1,4 +1,11 @@
 import { flushSync } from "react-dom";
+import { lockLocalSession } from "../auth/session";
+
+export const calculatorKey = "medusa-exit-calculator";
+export const idleKey = "medusa-vault-minutes";
+export function deviceSetting(key: string) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
 
 export const VAULT_LOCK_EVENT = "medusa-lock-vault";
 export const QUICK_EXIT_EVENT = "medusa-quick-exit";
@@ -12,6 +19,11 @@ export function quickExit(destination: string) {
     lockEvidenceViews();
     window.dispatchEvent(new Event(QUICK_EXIT_EVENT));
   });
+  if (deviceSetting(calculatorKey) === "1") {
+    lockLocalSession();
+    location.replace("/calculator.html");
+    return;
+  }
   const fallback = "https://www.google.com/";
   let target = fallback;
   try {

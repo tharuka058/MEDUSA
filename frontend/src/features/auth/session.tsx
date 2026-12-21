@@ -52,6 +52,13 @@ async function withCookieLock<T>(operation: () => Promise<T>): Promise<T> {
   return navigator.locks ? navigator.locks.request("medusa-refresh-cookie", operation) : operation();
 }
 
+export function lockLocalSession() {
+  try { localStorage.setItem(offlineLogout, "1"); } catch { /* Keep clearing this tab if storage is blocked. */ }
+  generation++;
+  publish(null, "anonymous");
+  channel?.postMessage("signed-out");
+}
+
 function renew(): Promise<Session | null> {
   if (localStorage.getItem(offlineLogout)) {
     publish(null, "anonymous");

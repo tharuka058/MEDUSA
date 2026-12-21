@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { useLocation, useSearchParams } from "react-router";
 import { ApiError, useAuth } from "../auth/session";
@@ -11,7 +11,7 @@ import {
   type CaseChoice, type Category, type Details, type IncidentChoice, type VaultItem,
 } from "./evidence";
 import { SafeShare } from "./SafeShare";
-import { VAULT_LOCK_EVENT } from "./privacy";
+import { VAULT_LOCK_EVENT, deviceSetting, idleKey } from "./privacy";
 import { RecoveryDraft } from "../offline/RecoveryDraft";
 import { useOnline } from "../offline/network";
 
@@ -19,7 +19,6 @@ const AdvancedWorkspace = lazy(() => import("../advanced/AdvancedWorkspace").the
 const ReportingWorkspace = lazy(() => import("../reporting/ReportingWorkspace").then((module) => ({ default: module.ReportingWorkspace })));
 import { DetectionWorkspace } from "../analysis/DetectionWorkspace";
 
-const IDLE_MS = 5 * 60 * 1000;
 const decoder = new TextDecoder();
 
 function errorText(error: unknown, fallback: string) {
@@ -66,7 +65,7 @@ function Vault({ owner, initialCaseId, initialIncidentId }: { owner: string; ini
   const key = useRef<CryptoKey | null>(null);
   const lifecycle = useRef<AbortController | null>(null);
 
-  function lock() {
+  const lock = useCallback(() => {
     lifecycle.current?.abort();
     lifecycle.current = null;
     key.current = null;
@@ -76,7 +75,7 @@ function Vault({ owner, initialCaseId, initialIncidentId }: { owner: string; ini
     setOpening(false);
     setVisiblePassword(false);
     setReady(false);
-  }
+  }, []);
 
   useLayoutEffect(() => {
     window.addEventListener(VAULT_LOCK_EVENT, lock);
@@ -100,24 +99,6 @@ function Vault({ owner, initialCaseId, initialIncidentId }: { owner: string; ini
     return () => { active = false; };
   }, [owner]);
 
-  useEffect(() => {
-    if (!ready) return;
-    let last = Date.now();
-    let timer: number;
-    const activity = () => {
-      if (Date.now() - last >= IDLE_MS) { lock(); return; }
-      last = Date.now();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(lock, IDLE_MS);
-    };
-    const events = ["pointerdown", "pointermove", "keydown", "scroll", "input"];
-    for (const event of events) window.addEventListener(event, activity, { passive: true });
-    activity();
-    return () => {
-      for (const event of events) window.removeEventListener(event, activity);
-      window.clearTimeout(timer);
-    };
-  }, [ready]);
 
   async function access(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -157,7 +138,7 @@ function Vault({ owner, initialCaseId, initialIncidentId }: { owner: string; ini
     <header className="vault-banner">
       <div className="vault-artwork"><img src={vaultArtwork} alt="" /></div>
       <div className="vault-banner-copy"><h1>Evidence Vault</h1><p>Originals are encrypted on this device.</p></div>
-      {ready && <button className="soft-button" onClick={lock}>Lock vault</button>}
+      {ready && <VaultCountdown lock={lock}/>}
     </header>
     {notice && <p role="status">{notice}</p>}
     {error && <p className="phase-error" role="alert">{error}</p>}
@@ -637,3 +618,43 @@ function EvidenceDetail({
   </div>;
 }
 
+
+function VaultCountdown({lock}: {lock:()=>void}) {
+  const [duration] = useState(()=>{
+    const minutes = Number(deviceSetting(idleKey));
+    return (minutes === 1 || minutes === 2 ? minutes : 5) * 60;
+  });
+  const [remaining,setRemaining] = useState(duration);
+  useLayoutEffect(()=>{
+    let deadline = Date.now() + duration * 1000;
+    let timer:number;
+    function tick(){
+      const left = deadline - Date.now();
+      if(left <= 0) {lock(); return;}
+      setRemaining(Math.ceil(left / 1000));
+      timer = window.setTimeout(tick, left % 1000 || 1000);
+    }
+    function reset(){
+      const now = Date.now();
+      if(now >= deadline) {lock(); return;}
+      deadline = now + duration * 1000;
+      window.clearTimeout(timer);
+      tick();
+    }
+    const events = ["pointerdown","pointermove","keydown","scroll","input"];
+    events.forEach(event=>window.addEventListener(event,reset,{passive:true}));
+    tick();
+    return ()=>{
+      window.clearTimeout(timer);
+      events.forEach(event=>window.removeEventListener(event,reset));
+    };
+  },[duration,lock]);
+  const time = [Math.floor(remaining/60),remaining%60].map(n=>String(n).padStart(2,"0")).join(":");
+  return <div className="vault-countdown">
+    <strong>Vault unlocked</strong>
+    <div><span>Auto-lock in</span> <b role="timer" dir="ltr">{time}</b></div>
+    <small>Activity restarts the timer.</small>
+    <button className="soft-button" onClick={lock}>Lock vault</button>
+    {remaining<=10 && <div role="alert" className="vault-countdown-warning">Locking soon. Tap or press a key to stay unlocked.</div>}
+  </div>;
+}

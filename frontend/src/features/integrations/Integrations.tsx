@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useDiscreetMode } from "../vault/PrivacyControls";
 import { api } from "../auth/session";
 import { enableSync, getChoices } from "../vault/evidence";
 import { libraryLanguages, removePack, savedPacks, shortDate, type LibraryLanguage, type SavedPack } from "../offline/library";
@@ -34,6 +35,20 @@ function date(value: string | null | undefined) {
 }
 
 export function Integrations() {
+  const discreet = useDiscreetMode();
+  const [manage, setManage] = useState(false);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(5);
+  type Info = {id:string; created_at:string; case_code:string};
+  const [info, setInfo] = useState(new Map<string, Info>());
+  useEffect(() => {
+    if (!manage) return;
+    const controller = new AbortController();
+    getChoices<Info>("/cases",controller.signal).then(rows=>{
+      if (!controller.signal.aborted) setInfo(new Map(rows.map(row=>[row.id,row])));
+    }).catch(()=>{ /* Case controls still work without dates. */ });
+    return ()=>controller.abort();
+  },[manage]);
   const [status, setStatus] = useState<Status | null>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
   const [packs, setPacks] = useState<Partial<Record<LibraryLanguage, SavedPack>>>({});
@@ -81,7 +96,7 @@ export function Integrations() {
       await load();
       setNotice(message);
     } catch {
-      setError("The change could not be saved. Nothing was changed. Try again.");
+      setError("Could not confirm this change. Reload to check your settings.");
     } finally {
       setBusy(false);
     }
@@ -127,13 +142,24 @@ export function Integrations() {
     });
   }
 
+  useEffect(()=>{
+    if (!loading && location.hash === "#sync-heading") document.getElementById("sync-heading")?.scrollIntoView();
+  },[loading]);
   if (loading) return <div className="page"><p role="status">Loading integrations…</p></div>;
 
   const external = status?.external_ai;
   const syncCases = status?.metadata_sync.cases ?? [];
   const syncing = syncCases.filter((item) => item.enabled);
   const savedLanguages = libraryLanguages.filter((language) => language in packs);
-  const caseTitle = (id: string | null) => id ? syncCases.find((item) => item.case_id === id)?.case_title ?? null : null;
+  const code = (id:string) => info.get(id)?.case_code?.slice(0,11) || "#"+id.slice(0,8);
+  const caseTitle = (id: string | null) => id ? discreet ? code(id) : syncCases.find((item) => item.case_id === id)?.case_title ?? null : null;
+  const matches = syncCases.filter(item => [info.get(item.case_id)?.case_code || code(item.case_id),discreet ? "" : item.case_title]
+    .some(value=>value.toLowerCase().includes(query.trim().toLowerCase())));
+  function resetCases(value:string) {
+    setQuery(value);
+    setLimit(5);
+    if (confirm?.kind.startsWith("sync-")) setConfirm(null);
+  }
 
   const confirmPanel = (target: Confirm["kind"], body: ReactNode, actionLabel: string, needsAck = false) =>
     confirm?.kind === target && <div className="integration-confirm" role="group" aria-label="Confirm change">
@@ -146,12 +172,13 @@ export function Integrations() {
       </div>
     </div>;
 
-  return <div className="page">
+  if (!status) return <div className="page"><p role="alert">{error}</p>
+    <button className="button" onClick={()=>location.reload()}>Retry</button></div>;
+  return <div className="page sharing-settings">
     <header className="phase-heading">
-      <span className="page-eyebrow">Settings</span>
+      <Link to="/app/privacy">Privacy settings</Link>
       <h1>Optional features</h1>
-      <p>Optional features that send information beyond this device or keep extra copies on it. Each one stays off until you turn it on, and you can turn it off here at any time.</p>
-      <p>MEDUSA has no integrations that contact platforms, police or emergency services. Nothing is sent to them for you.</p>
+      <p>You choose what to share. You can change your mind at any time.</p>
     </header>
     {error && <p className="phase-error" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}
@@ -159,24 +186,29 @@ export function Integrations() {
     <div className="integration-grid">
       <section className="panel phase-panel integration-card" aria-labelledby="external-heading">
         <div className="integration-head">
-          <h2 id="external-heading">External text analysis</h2>
-          <span className={`integration-state ${external?.enabled ? "is-on" : ""}`}>{external?.enabled ? "On" : "Off"}</span>
+          <h2 id="external-heading">Additional AI check</h2>
+          <span className={`integration-state ${external?.enabled && external.available ? "is-on" : ""}`}>{!external?.available ? "Unavailable" : external.enabled ? "On" : "Off"}</span>
         </div>
-        <p>Lets Check messages send text you choose to an outside service for a second opinion. The local check always works without it.</p>
+        {external?.available ? <p>Get a second opinion from OpenAI. You review and approve the text before it leaves MEDUSA.</p> :
+          <><p>This server is not connected to OpenAI. You can still check messages with MEDUSA.</p>
+          <Link className="soft-button" to="/app/detection">Use built-in check</Link></>}
+        <details><summary>Learn more</summary>
+        {!external?.available && <p>Get a second opinion from OpenAI. You review and approve the text before it leaves MEDUSA.</p>}
         <dl className="integration-facts">
-          <div><dt>Server status</dt><dd>{external?.available ? "Available" : "Not configured on this server"}</dd></div>
           {external?.available && <div><dt>Provider</dt><dd>OpenAI · {external.model}</dd></div>}
-          <div><dt>Active consents</dt><dd>{external?.active_consents.length ?? 0}</dd></div>
+          <div><dt>Sharing permissions</dt><dd>{external?.active_consents.length ?? 0}</dd></div>
         </dl>
         {!!external?.active_consents.length && <ul className="phase-list">{external.active_consents.map((row) => <li key={row.id}>
-          {row.case_id ? <span data-user-content>{row.case_title ?? caseTitle(row.case_id)}</span> : <span>Account opt-in</span>}
+          {row.case_id ? <span data-user-content>{discreet ? caseTitle(row.case_id) : row.case_title ?? caseTitle(row.case_id)}</span> : <span>Account opt-in</span>}
           <small><span>Granted</span> {date(row.granted_at)}</small>
         </li>)}</ul>}
+        <p>Nothing is sent when you turn this on. Evidence files and vault originals are never sent.</p>
+        </details>
         {external?.enabled
           ? <button className="soft-button" disabled={busy} onClick={() => ask({ kind: "external-off" })}>Turn off external text analysis</button>
           : external?.available
             ? <button className="button" disabled={busy} onClick={() => ask({ kind: "external-on" })}>Turn on external text analysis</button>
-            : <p className="incident-log-hint">An administrator must configure the provider before this can be turned on.</p>}
+            : null}
         {confirmPanel("external-on", <>
           <p>When you choose external analysis for a message, MEDUSA shows you the minimized excerpt first. Handles, emails and phone numbers are masked. Only after you approve that exact excerpt and give consent for the case is it sent to OpenAI.</p>
           <p>Nothing is sent when you turn this on. Evidence files and vault originals are never sent.</p>
@@ -187,26 +219,41 @@ export function Integrations() {
 
       <section className="panel phase-panel integration-card" aria-labelledby="sync-heading">
         <div className="integration-head">
-          <h2 id="sync-heading">Evidence metadata sync</h2>
+          <h2 id="sync-heading">Evidence details sync</h2>
           <span className={`integration-state ${syncing.length ? "is-on" : ""}`}>{syncing.length ? "On" : "Off"}</span>
         </div>
-        <p>Saves an evidence item's fingerprint (SHA-256), type, size and collection time to your account, per case. Originals, titles and descriptions stay encrypted on this device.</p>
+        <p>Save basic details for evidence you choose. Original files stay on this device. This is not a backup.</p>
+        {!!syncCases.length && <p>First turn on sync for a case. Then choose what to save in the vault.</p>}
+        {!!syncing.length && <Link className="soft-button" to="/app/vault">Open Evidence Vault</Link>}
+        <strong><span>Cases with sync on</span> · {syncing.length} / {syncCases.length}</strong>
+        <details><summary>Advanced details</summary>
+          <p>Saves an evidence item's fingerprint (SHA-256), type, size and collection time to your account, per case. Originals, titles and descriptions stay encrypted on this device.</p>
+        </details>
         {!syncCases.length && <p>No cases yet. <Link to="/app">Create a case from your dashboard</Link></p>}
-        <ul className="integration-cases">{syncCases.map((item) => <li key={item.case_id}>
-          <div>
-            <strong data-user-content>{item.case_title}</strong>
-            <small>{item.enabled ? <><span>On</span> · <span>Consent granted</span> {date(item.consent_granted_at)}</> : <span>Off</span>}</small>
-            <small><span>Synced evidence references</span>: {item.synced_references}</small>
+        {!!syncCases.length && <button className="soft-button" disabled={busy} aria-expanded={manage}
+          onClick={()=>{resetCases("");setManage(!manage);}}>{manage ? "Hide cases" : "Manage cases"}</button>}
+        {manage && <>
+        <label className="sync-search">Search cases<input type="search" autoComplete="off" disabled={busy} value={query}
+          onChange={event=>resetCases(event.target.value)}/></label>
+        {discreet && <p>Case names are hidden. Search by case code.</p>}
+        {!matches.length && <p role="status">No matching cases.</p>}
+        <ul className="integration-cases">{matches.slice(0,limit).map((item) => <li key={item.case_id}>
+          <div id={"case-"+item.case_id}>
+            <strong data-user-content>{discreet ? code(item.case_id) : item.case_title}</strong>
+            <small data-user-content>{[!discreet && code(item.case_id),date(info.get(item.case_id)?.created_at)].filter(Boolean).join(" · ")}</small>
+            {!!item.synced_references && <small><span>Saved evidence details</span>: {item.synced_references}</small>}
           </div>
-          {item.enabled
-            ? <button className="soft-button" disabled={busy} onClick={() => ask({ kind: "sync-off", item })}>Turn off for this case</button>
-            : <button className="soft-button" disabled={busy} onClick={() => ask({ kind: "sync-on", item })}>Turn on for this case</button>}
+          <button className="soft-button sync-switch" role="switch" aria-checked={item.enabled} disabled={busy} aria-describedby={"case-"+item.case_id}
+            onClick={()=>ask({kind:item.enabled ? "sync-off":"sync-on",item})}>
+            <span>{item.enabled ? "Turn off for this case" : "Turn on for this case"}</span></button>
           {(confirm?.kind === "sync-off" || confirm?.kind === "sync-on") && confirm.item.case_id === item.case_id &&
             confirmPanel(confirm.kind, confirm.kind === "sync-on"
-              ? <p>Technical metadata for evidence you choose to sync from this case will be saved to your account. You still choose each item in the Evidence Vault.</p>
+              ? <p>Choose items in the vault. Only the digital fingerprint, file type, size and collection time go to your account.</p>
               : <p>New evidence from this case will stay on this device only, and the sync consent is withdrawn. References already synced stay until you remove them in the Evidence Vault or delete the case.</p>,
             confirm.kind === "sync-on" ? "Turn on" : "Turn off")}
         </li>)}</ul>
+        {matches.length>limit && <button className="soft-button" onClick={()=>setLimit(limit+5)}>Load more</button>}
+        </>}
         {syncing.length > 1 && <button className="soft-button" disabled={busy} onClick={() => ask({ kind: "sync-off-all" })}>Turn off for all cases</button>}
         {confirmPanel("sync-off-all", <p>Every case returns to device-only storage and every metadata sync consent is withdrawn. Synced references stay until you remove them.</p>, "Turn off for all cases")}
       </section>
@@ -216,8 +263,8 @@ export function Integrations() {
           <h2 id="library-heading">Offline public library</h2>
           <span className={`integration-state ${savedLanguages.length ? "is-on" : ""}`}>{savedLanguages.length ? "Saved" : "Not saved"}</span>
         </div>
-        <p>A copy of public Academy lessons and the legal resource directory, kept in this browser for offline reading. It contains no account or case information and nothing is sent when you read it.</p>
-        <ul className="integration-cases">{libraryLanguages.map((language) => <li key={language}>
+        <p>Save lessons and support contacts to read without internet. Your cases are never included.</p>
+        <ul className="integration-cases">{savedLanguages.map((language) => <li key={language}>
           <div>
             <strong>{LANGUAGE_NAMES[language]}</strong>
             {packs[language]
@@ -239,8 +286,8 @@ export function Integrations() {
       </section>
     </div>
 
-    <section className="panel phase-panel" aria-labelledby="history-heading">
-      <h2 id="history-heading">Consent history</h2>
+    <details className="panel phase-panel">
+      <summary>Consent history</summary>
       <p>Every consent you have given, including withdrawn ones. Withdrawing a consent stops future processing under it.</p>
       {!receipts.length ? <p>No consents recorded.</p> : <ul className="phase-list">{receipts.map((receipt) => <li key={receipt.id} className="integration-receipt">
         <div>
@@ -259,6 +306,7 @@ export function Integrations() {
             } else void revoke(receipt);
           }}>Withdraw consent</button>}
       </li>)}</ul>}
-    </section>
+    </details>
+    <p>MEDUSA has no integrations that contact platforms, police or emergency services. Nothing is sent to them for you.</p>
   </div>;
 }

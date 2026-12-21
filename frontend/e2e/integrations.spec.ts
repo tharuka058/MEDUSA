@@ -29,20 +29,22 @@ test("shows each integration's consent state and turns them off after confirmati
     await expect(page.getByRole("heading", { name: "Optional features", level: 1 })).toBeVisible();
     await expect(page.getByText("MEDUSA has no integrations that contact platforms, police or emergency services.", { exact: false })).toBeVisible();
 
-    const external = page.locator("section", { has: page.getByRole("heading", { name: "External text analysis" }) });
-    await expect(external.locator(".integration-state")).toHaveText("Off");
-    await expect(external.getByText("Not configured on this server")).toBeVisible();
+    const external = page.locator("section", { has: page.getByRole("heading", { name: "Additional AI check" }) });
+    await expect(external.locator(".integration-state")).toHaveText("Unavailable");
+    await expect(external.getByText(/not connected to OpenAI/)).toBeVisible();
     await expect(external.getByRole("button", { name: /Turn on external/ })).toHaveCount(0);
 
-    const sync = page.locator("section", { has: page.getByRole("heading", { name: "Evidence metadata sync" }) });
+    const sync = page.locator("section", { has: page.getByRole("heading", { name: "Evidence details sync" }) });
+    await expect(sync.getByRole("switch")).toHaveCount(0);
+    await sync.getByRole("button",{name:"Manage cases"}).click();
     await expect(sync.locator(".integration-state")).toHaveText("On");
     const syncedRow = sync.locator("li", { hasText: "Fictional synced case" });
     const localRow = sync.locator("li", { hasText: "Fictional local case" });
-    await syncedRow.getByRole("button", { name: "Turn off for this case" }).click();
+    await syncedRow.getByRole("switch", { name: "Turn off for this case" }).click();
     await expect(syncedRow.getByText("References already synced stay", { exact: false })).toBeVisible();
     await syncedRow.getByRole("button", { name: "Cancel" }).click();
     await expect(sync.locator(".integration-state")).toHaveText("On");
-    await syncedRow.getByRole("button", { name: "Turn off for this case" }).click();
+    await syncedRow.getByRole("switch", { name: "Turn off for this case" }).click();
     await syncedRow.getByRole("button", { name: "Turn off", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Metadata sync is off for this case." })).toBeVisible();
     await expect(sync.locator(".integration-state")).toHaveText("Off");
@@ -52,11 +54,12 @@ test("shows each integration's consent state and turns them off after confirmati
     const caseState = await context.request.get(`${api}/cases/${syncedId}`, { headers: auth });
     expect((await caseState.json()).storage_mode).toBe("device_only");
 
-    await localRow.getByRole("button", { name: "Turn on for this case" }).click();
+    await localRow.getByRole("switch", { name: "Turn on for this case" }).click();
     await localRow.getByRole("button", { name: "Turn on", exact: true }).click();
-    await expect(localRow.getByRole("button", { name: "Turn off for this case" })).toBeVisible();
+    await expect(localRow.getByRole("switch", { name: "Turn off for this case" })).toBeVisible();
 
-    const history = page.locator("section", { has: page.getByRole("heading", { name: "Consent history" }) });
+    const history = page.locator("details", {hasText:"Consent history"});
+    await history.locator("summary").click();
     await expect(history.locator("li", { hasText: "Fictional synced case" }).getByText("Withdrawn")).toBeVisible();
     await expect(history.locator("li", { hasText: "Fictional local case" }).getByRole("button", { name: "Withdraw consent" })).toBeVisible();
 
@@ -80,7 +83,7 @@ test("shows each integration's consent state and turns them off after confirmati
     await expect(library.locator(".integration-state")).toHaveText("Not saved");
     expect(await page.evaluate(async () => Boolean(await (await caches.open("medusa-public-library-v2")).match("/public-library/si.json")))).toBe(false);
 
-    await page.getByRole("link", { name: "Check messages" }).click();
+    await external.getByRole("link", { name: "Use built-in check" }).click();
     await page.getByText("Change saving or language (optional)", { exact: true }).click();
     await expect(page.getByText("External analysis is unavailable.", { exact: false })).toBeVisible();
   } finally {
@@ -90,5 +93,46 @@ test("shows each integration's consent state and turns them off after confirmati
       headers: { Authorization: `Bearer ${(await fresh.json()).access_token}` }, data: { password: user.password },
     });
     expect(deletion.status()).toBe(204);
+  }
+});
+
+test("compact case management hides names and searches all pages",async({page})=>{
+  await page.setViewportSize({width:360,height:740});
+  const cases=Array.from({length:14},(_,i)=>({case_id:"fixture-"+i,case_title:"Private title "+i,enabled:false,synced_references:0}));
+  let discreet=false;
+  await page.route("**/api/v1/**",route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith("/auth/refresh"))return route.fulfill({json:{user:{id:"fixture",display_alias:"Anu",avatar_initials:"A"},access_token:"mock",expires_in:3600}});
+    if(path.endsWith("/preferences"))return route.fulfill({json:{discreet_mode:discreet,quick_exit_url:"https://example.org/"}});
+    if(path.endsWith("/integrations"))return route.fulfill({json:{external_ai:{available:false,enabled:false,active_consents:[]},metadata_sync:{cases}}});
+    const items=path.endsWith("/cases")?cases.map((c,i)=>({id:c.case_id,created_at:"2026-05-04",case_code:"MD-"+(1000+i)})):[];
+    return route.fulfill({json:{items,pagination:{next_cursor:null}}});
+  });
+  for(const lang of ["en","si","ta"]){
+    if(lang==="en") await page.goto("/app/module/integrations");
+    else {
+      await page.evaluate(l=>localStorage.setItem("medusa-language",l),lang);
+      await page.reload();
+    }
+    await expect(page.locator("html")).toHaveAttribute("lang",lang);
+    const panel=page.locator('[aria-labelledby="sync-heading"]');
+    await expect(panel.locator("button[aria-expanded]")).toBeVisible();
+    await expect(panel.getByRole("switch")).toHaveCount(0);
+    await panel.locator("button[aria-expanded]").click();
+    await expect(panel.getByRole("switch")).toHaveCount(5);
+    await expect(panel.getByText(/MD-1000/).first()).toBeVisible();
+    if(!discreet){
+      await panel.getByText("Load more").click();
+      await expect(panel.getByRole("switch")).toHaveCount(10);
+      await panel.getByRole("searchbox").fill("Private title 13");
+    }else{
+      await expect(page.locator("body")).not.toContainText("Private title");
+      await panel.getByRole("searchbox").fill("MD-1013");
+    }
+    await expect(panel.getByRole("switch")).toHaveCount(1);
+    await panel.getByRole("switch").click();
+    await expect(panel.locator(".integration-confirm")).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(360);
+    discreet=true;
   }
 });

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculator</title><style>
+body{font:18px system-ui;background:#141619;color:white;margin:0}
+main{max-width:380px;margin:auto;padding:5vh 16px}
+output{display:block;text-align:right;font-size:clamp(24px,6vw,36px);padding:36px 0;overflow-wrap:anywhere}
+div{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+button{background:#303338;color:white;border:0;border-radius:32px;font-size:24px;min-height:54px;height:10vh;cursor:pointer}
+button:nth-child(4n),button:last-child{background:#ffb547;color:#151515}
+button:active{opacity:.7}button:last-child{grid-column:span 2}
+</style></head><body><main>Calculator<output>0</output><div></div></main><script src="/calculator.js"></script></body></html>
