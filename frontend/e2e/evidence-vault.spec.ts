@@ -120,6 +120,27 @@ test("encrypts originals, survives reload, rejects a wrong passphrase and locks 
   } finally { await user.cleanup(); }
 });
 
+test("vault countdown warns, resets on activity and locks without a click", async ({page})=>{
+  const user=await account(page);
+  try {
+    await page.setViewportSize({width:360,height:740});
+    await page.goto("/app/privacy");
+    await page.getByLabel("Vault auto-lock").selectOption("1");
+    await page.clock.install();
+    await openNewVault(page);
+    const timer=page.getByRole("timer");
+    await expect(timer).toHaveText(/01:00|00:59/);
+    await page.clock.fastForward(51_000);
+    await expect(page.getByText(/Locking soon/)).toBeVisible();
+    await page.keyboard.press("Shift");
+    await expect(page.getByText(/Locking soon/)).toHaveCount(0);
+    await expect(timer).toHaveText(/01:00|00:59/);
+    await page.clock.fastForward(61_000);
+    await expect(page.getByRole("heading",{name:"Vault locked"})).toBeVisible();
+    await expect(timer).toHaveCount(0);
+  } finally {await user.cleanup();}
+});
+
 test("rejects unsupported, oversized, and modified data and handles local write failures", async ({ page }) => {
   const user = await account(page);
   try {

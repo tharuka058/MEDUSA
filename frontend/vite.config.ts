@@ -59,7 +59,7 @@ export default defineConfig({
     async writeBundle({ dir }, bundle) {
       if (!dir) return
       const publicFiles = ['favicon.png', 'manifest.webmanifest', 'medusa-icon-192.png',
-        'medusa-icon-512.png', 'offline-exit.html']
+        'medusa-icon-512.png', 'offline-exit.html', 'calculator.html', 'calculator.js']
       const filenames = [...Object.keys(bundle).filter((name) => name === 'index.html' || name.startsWith('assets/')), ...publicFiles].sort()
       const source = await readFile(new URL('./pwa/service-worker.js', import.meta.url), 'utf8')
       const digest = createHash('sha256').update(source)

@@ -1,4 +1,5 @@
 import { phaseEight, phaseTen, uiPolish } from "./translations";
+import { privacyTranslations } from "./privacyTranslations";
 
 export const translations: Record<string, [string, string]> = {
   ...phaseTen,
@@ -257,4 +258,5 @@ export const translations: Record<string, [string, string]> = {
   "Sat": ["සෙන", "சனி"],
   "Sun": ["ඉරි", "ஞாயி"],
   ...uiPolish,
+  ...privacyTranslations,
 };

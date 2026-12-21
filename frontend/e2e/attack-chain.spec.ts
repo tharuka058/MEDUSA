@@ -102,6 +102,7 @@ test("connects two incidents manually with a short note", async ({ page }) => {
     }
 
     await page.goto("/app");
+    await page.locator(".module-nav").getByRole("button", { name: "Something happened", exact: true }).click();
     await page.getByRole("link", { name: "Connect incidents", exact: true }).click();
     await page.getByRole("button", { name: "Continue to incidents" }).click();
     await page.getByRole("button", { name: "Continue to connect" }).click();
@@ -301,6 +302,7 @@ test("turns fictional case records and reviewed findings into inspectable relati
     expect(transmitted.join(" ")).not.toContain(encoded);
     expect(transmitted.join(" ")).not.toContain("Fictional statement kept on the device.");
 
+    await page.locator(".module-nav").getByRole("button", { name: "Get support", exact: true }).click();
     await page.getByRole("link", { name: "Legal help", exact: true }).click();
     await page.getByLabel("Resource type").selectOption("platform");
     await expect(page.getByRole("heading", { name: "WhatsApp", exact: true })).toBeVisible();
