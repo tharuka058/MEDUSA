@@ -2541,15 +2541,13 @@ html {
   margin-block: 10px;
 }
 
-.vault-controls label,
-.vault-coordinates label {
+.vault-controls label {
   display: grid;
   gap: 5px;
 }
 
 .vault-controls input,
 .vault-controls select,
-.vault-coordinates input,
 .phase-form textarea {
   max-width: 100%;
   min-width: 0;
@@ -2593,7 +2591,7 @@ html {
   background: var(--surface, transparent);
 }
 
-.safeshare-previews canvas[aria-label="Redaction canvas"] {
+.safeshare-previews .safeshare-editable {
   touch-action: none;
   cursor: crosshair;
 }
@@ -2749,16 +2747,17 @@ html {
   overflow-wrap: anywhere;
 }
 
-.vault-coordinates {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 8px;
+.safeshare-cover-controls {
+  display: grid;
+  gap: .75rem;
   margin-block: 12px;
 }
 
-.vault-coordinates input {
-  width: 7ch;
+.safeshare-cover-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  max-width: 480px;
 }
 
 .quick-exit {
@@ -3074,6 +3073,74 @@ html {
 
 .report-preview-card .dossier-content > * + * {
   margin-top: .75rem;
+}
+
+.sharing-choices {
+  display: grid;
+  gap: 1rem;
+}
+
+.sharing-choice {
+  display: grid;
+  gap: .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.sharing-choice h3,
+.sharing-choice p {
+  margin: 0;
+}
+
+.sharing-findings label span {
+  overflow-wrap: anywhere;
+}
+
+.sharing-findings label span span {
+  display: block;
+  font-weight: 400;
+}
+
+.profile-compare-pair {
+  display: grid;
+  gap: .6rem;
+}
+
+.profile-compare-pair h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.vault-photo-check {
+  scroll-margin-top: 100px;
+}
+
+.photo-result h4 {
+  margin: 4px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.photo-check-preview {
+  display: grid;
+  gap: .5rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.photo-check-preview img {
+  width: min(100%, 320px);
+  max-height: 320px;
+  object-fit: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--baby);
+}
+
+.photo-check-preview figcaption {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .reporting-workspace fieldset {

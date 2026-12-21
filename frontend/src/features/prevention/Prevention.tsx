@@ -2,109 +2,12 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api } from "../auth/session";
 import { getChoices, type CaseChoice } from "../vault/evidence";
-import { validateBytes, validateFile } from "../vault/files";
 import { VAULT_LOCK_EVENT } from "../vault/privacy";
-import { SafeShare } from "../vault/SafeShare";
-import { categories, inspectImage, inspectText, type Finding, type Kind } from "./inspection";
+export { Firewall } from "./SharingCheck";
 import { useConfirm } from "../shared/ConfirmDialog";
 
 const json = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 const failure = (error: unknown) => error instanceof Error ? error.message : "Unable to complete the request.";
-
-export function Firewall({ localOnly = false }: { localOnly?: boolean }) {
-  const [text, setText] = useState("");
-  const [findings, setFindings] = useState<Finding[] | null>(null);
-  const [dismissed, setDismissed] = useState<number[]>([]);
-  const [metadata, setMetadata] = useState<string[] | null>(null);
-  const [image, setImage] = useState<Blob | null>(null);
-  const [share, setShare] = useState(false);
-  const [approval, setApproval] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const generation = useRef(new AbortController());
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-  useEffect(() => {
-    generation.current = new AbortController();
-    const lock = () => {
-      generation.current.abort();
-      setText(""); setFindings(null); setMetadata(null); setImage(null); setShare(false);
-      setDismissed([]); setApproval(false); setStatus(""); setError(""); setBusy(false);
-      generation.current = new AbortController();
-    };
-    window.addEventListener(VAULT_LOCK_EVENT, lock);
-    return () => { generation.current.abort(); window.removeEventListener(VAULT_LOCK_EVENT, lock); };
-  }, []);
-
-  async function choose(file: File) {
-    const signal = generation.current.signal;
-    setError(""); setMetadata(null); setImage(null); setShare(false); setApproval(false); setBusy(true);
-    try {
-      const mime = validateFile(file);
-      if (mime !== "image/png" && mime !== "image/jpeg") throw new Error("Choose a PNG or JPEG image.");
-      const bytes = await file.arrayBuffer();
-      signal.throwIfAborted();
-      validateBytes(bytes, mime);
-      setMetadata(inspectImage(bytes, mime));
-      setImage(new Blob([bytes], { type: mime }));
-    } catch (problem) { if (!signal.aborted) setError(failure(problem)); }
-    finally { if (!signal.aborted) setBusy(false); }
-  }
-
-  async function save() {
-    const signal = generation.current.signal;
-    const counts: Partial<Record<Kind, number>> = {};
-    for (const match of findings ?? []) {
-      if (!dismissed.includes(match.start)) counts[match.kind] = (counts[match.kind] ?? 0) + 1;
-    }
-    if (metadata?.length) counts.metadata = metadata.length;
-    setBusy(true); setError("");
-    try {
-      await api("/prevention/assessment", { ...json("PATCH", { counts, approved: true }), signal });
-      if (!signal.aborted) { setApproval(false); setStatus("Category counts saved."); }
-    } catch (problem) { if (!signal.aborted) setError(failure(problem)); }
-    finally { if (!signal.aborted) setBusy(false); }
-  }
-
-  let end = 0;
-  const highlighted = (findings ?? []).map((match) => {
-    const before = text.slice(end, match.start);
-    const value = text.slice(match.start, match.end);
-    end = match.end;
-    return <span key={match.start}>{before}{dismissed.includes(match.start) ? value : <mark>{value}</mark>}</span>;
-  });
-  return <div className="page reporting-workspace"><h1>Check before sharing</h1>
-    <p>Check a post or profile text for personal details before you share it. The check runs on this device. It can miss things, and it cannot read words inside a picture.</p>
-    <section className="panel phase-panel"><h2>Inspect text</h2>
-      <label>Text or profile description<textarea rows={6} maxLength={16000} value={text}
-        onChange={(event) => { setText(event.target.value); setFindings(null); setApproval(false); setStatus(""); }} /></label>
-      <button className="button" disabled={!text.trim() || busy} onClick={() => { setFindings(inspectText(text)); setDismissed([]); setApproval(false); }}>Inspect text locally</button>
-      {findings && <><p className="inspection-preview" data-user-content>{highlighted}{text.slice(end)}</p>
-        {!findings.length && <p>No supported patterns found. Check the content manually before sharing.</p>}
-        <ul className="phase-list">{findings.map((match) => <li key={match.start}>
-          <span>{categories[match.kind]} · <span data-user-content>{text.slice(match.start, match.end)}</span></span>
-          <button className="soft-button" onClick={() => {
-            setDismissed(dismissed.includes(match.start) ? dismissed.filter((index) => index !== match.start) : [...dismissed, match.start]);
-            setApproval(false);
-          }}>{dismissed.includes(match.start) ? "Restore match" : "Dismiss match"}</button>
-        </li>)}</ul></>}
-    </section>
-    <section className="panel phase-panel"><h2>Inspect a photograph</h2>
-      <label>Image to inspect<input type="file" accept=".png,.jpg,.jpeg"
-        disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void choose(file); }} /></label>
-      {metadata && (metadata.length ? <ul>{metadata.map((item) => <li key={item}>{item}</li>)}</ul> :
-        <p>No supported metadata blocks found. Check visible details before sharing.</p>)}
-      {image && <button className="soft-button" onClick={() => setShare(!share)}>Open image in SafeShare</button>}
-      {share && image && <SafeShare original={image} signal={generation.current.signal} onClose={() => setShare(false)} />}
-    </section>
-    <section className="panel phase-panel"><h2>Before sharing</h2>
-      <p>Remove unnecessary details from public profiles. Check backgrounds, location tags and your intended audience. Use a separate redacted copy when sharing a file.</p>
-      {!localOnly && (findings || metadata) && <><label><input type="checkbox" checked={approval} onChange={(event) => setApproval(event.target.checked)} />
-        Save category counts only to my account</label>
-        <button className="soft-button" disabled={!approval || busy} onClick={() => void save()}>Save assessment summary</button></>}
-      {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}
-    </section>
-  </div>;
-}
 
 type AuditState = "" | "reviewed" | "concern" | "done";
 type AuditData = { actions: Record<string, AuditState>; checklist: Record<string, string>;

@@ -131,7 +131,7 @@ export function OfflineWorkspace({ language }: { language: Language }) {
         <label className="report-check" key={line}><input type="checkbox" checked={checklist.includes(line)}
           onChange={(event) => setChecklist(event.target.checked ? [...checklist, line] : checklist.filter((value) => value !== line))} />{line}</label>)}
       <button className="soft-button" onClick={() => setFirewall((value) => !value)}>
-        {firewall ? "Close local inspection" : "Open local inspection"}
+        {firewall ? "Close sharing check" : "Check before sharing"}
       </button>
     </section>
     {firewall && <Firewall localOnly />}

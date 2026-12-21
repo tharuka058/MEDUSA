@@ -222,17 +222,25 @@ test("exports a flattened SafeShare PNG with permanent masks and no source metad
     await page.getByLabel("Evidence file").setInputFiles({ name: "fictional.png", mimeType: "image/png", buffer: original });
     await page.getByRole("button", { name: "Save evidence" }).click();
     await page.getByRole("button", { name: "Open SafeShare" }).click();
-    await page.getByRole("button", { name: "Export sanitized PNG" }).click();
-    await expect(page.getByRole("dialog", { name: "Export without covering anything?" })).toBeVisible();
+    await page.getByRole("button", { name: "Download photo copy" }).click();
+    await expect(page.getByRole("dialog", { name: "Download without covering anything?" })).toBeVisible();
     await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-    await page.getByText("Precise redaction (optional)", { exact: true }).click();
-    await page.getByLabel("X (px)", { exact: true }).fill("0");
-    await page.getByLabel("Y (px)", { exact: true }).fill("0");
-    await page.getByLabel("Width (px)", { exact: true }).fill("5");
-    await page.getByLabel("Height (px)", { exact: true }).fill("5");
-    await page.getByRole("button", { name: "Add redaction" }).click();
+    await page.getByRole("button", { name: "Place a cover instead" }).click();
+    await expect(page.getByRole("button", { name: "Download photo copy" })).toBeDisabled();
+    await page.getByRole("button", { name: "Cancel cover" }).click();
+    await expect(page.getByRole("button", { name: "Undo last cover" })).toBeDisabled();
+    await page.getByRole("button", { name: "Place a cover instead" }).click();
+    await page.getByRole("button", { name: "Wider", exact: true }).click();
+    await page.getByRole("button", { name: "Narrower", exact: true }).click();
+    await page.getByRole("button", { name: "Taller", exact: true }).click();
+    await page.getByRole("button", { name: "Shorter", exact: true }).click();
+    for (let index = 0; index < 4; index++) {
+      await page.getByRole("button", { name: "Move left", exact: true }).press("Enter");
+      await page.getByRole("button", { name: "Move up", exact: true }).press("Enter");
+    }
+    await page.getByRole("button", { name: "Keep this cover" }).click();
     const sanitizedDownload = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export sanitized PNG" }).click();
+    await page.getByRole("button", { name: "Download photo copy" }).click();
     const sanitized = await readFile(await (await sanitizedDownload).path());
     expect(sanitized.includes("Fictional private metadata")).toBe(false);
     const chunkTypes = [];
@@ -252,7 +260,7 @@ test("exports a flattened SafeShare PNG with permanent masks and no source metad
       return [Array.from(context.getImageData(2, 2, 1, 1).data), Array.from(context.getImageData(8, 8, 1, 1).data)];
     }, sanitized.toString("base64"));
     expect(samples).toEqual([[0, 0, 0, 255], [255, 0, 0, 255]]);
-    await page.getByRole("button", { name: "Close SafeShare" }).click();
+    await page.getByRole("button", { name: "Close photo editor" }).click();
     await page.getByRole("button", { name: "Export original" }).click();
     const originalDownload = page.waitForEvent("download");
     await confirm(page);

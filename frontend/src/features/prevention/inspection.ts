@@ -1,9 +1,9 @@
 export type Kind = "email" | "phone" | "address" | "identification" | "handle" | "location" | "metadata";
 export type Finding = { kind: Kind; start: number; end: number };
 export const categories: Record<Kind, string> = {
-  email: "Email address", phone: "Telephone number", address: "Possible street address",
-  identification: "Possible identification number", handle: "Social media identifier",
-  location: "Possible location", metadata: "Embedded image metadata",
+  email: "Email address", phone: "Phone number", address: "Possible address",
+  identification: "Possible ID number", handle: "Account username or link",
+  location: "Possible location", metadata: "Hidden photo details",
 };
 
 const patterns: [Kind, RegExp][] = [
@@ -31,7 +31,7 @@ export function inspectText(text: string): Finding[] {
 }
 
 function inspectExif(view: DataView, start: number, end: number, tags: Set<string>) {
-  tags.add("EXIF block may include dates, device details or location.");
+  tags.add("The photo may contain hidden details about when, where or how it was taken.");
   if (start + 8 > end) return;
   const order = view.getUint16(start);
   if (order !== 0x4949 && order !== 0x4d4d) return;
@@ -42,9 +42,9 @@ function inspectExif(view: DataView, start: number, end: number, tags: Set<strin
   const count = view.getUint16(offset, little);
   for (let i = 0; i < count && offset + 2 + (i + 1) * 12 <= end; i++) {
     const tag = view.getUint16(offset + 2 + i * 12, little);
-    if (tag === 0x8825) tags.add("EXIF GPS directory is present.");
-    if ([0x010f, 0x0110, 0x0131].includes(tag)) tags.add("Device or editing software tag is present.");
-    if ([0x010e, 0x013b, 0x8298].includes(tag)) tags.add("Image description, creator or copyright tag is present.");
+    if (tag === 0x8825) tags.add("The photo contains saved location information.");
+    if ([0x010f, 0x0110, 0x0131].includes(tag)) tags.add("The photo contains information about the device or app used.");
+    if ([0x010e, 0x013b, 0x8298].includes(tag)) tags.add("The photo contains descriptions or information about who made it.");
   }
 }
 
@@ -61,7 +61,7 @@ export function inspectImage(bytes: ArrayBuffer, mime: "image/png" | "image/jpeg
       const end = start + size;
       if (end + 4 > view.byteLength || magic(kind, "IEND")) break;
       if (magic(kind, "eXIf")) inspectExif(view, start, end, tags);
-      if (["iTXt", "tEXt", "zTXt"].some((token) => magic(kind, token))) tags.add("PNG text metadata may contain notes or identifiers.");
+      if (["iTXt", "tEXt", "zTXt"].some((token) => magic(kind, token))) tags.add("The photo contains hidden notes that may include private details.");
       offset = end + 4;
     }
   } else {
@@ -76,7 +76,7 @@ export function inspectImage(bytes: ArrayBuffer, mime: "image/png" | "image/jpeg
       const end = offset + size;
       if (size < 2 || end > view.byteLength) break;
       if (marker === 0xe1 && size >= 8 && magic(start, "Exif\0\0")) inspectExif(view, start + 6, end, tags);
-      else if (marker === 0xe1 || marker === 0xed || marker === 0xfe) tags.add("JPEG application or comment metadata may contain private notes.");
+      else if (marker === 0xe1 || marker === 0xed || marker === 0xfe) tags.add("The photo may contain hidden notes or app details.");
       offset = end;
     }
   }

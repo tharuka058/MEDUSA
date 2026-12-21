@@ -187,6 +187,18 @@ function Unlocked({ owner, vaultKey, signal, items, setItems, initialCaseId, ini
   const [showDraft, setShowDraft] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [showScanner, setShowScanner] = useState(false);
+  const [scannerItemId, setScannerItemId] = useState("");
+  const scannerStart = useRef<HTMLDivElement>(null);
+
+  function openPhotoCheck(itemId = "") {
+    setScannerItemId(itemId);
+    setShowScanner(true);
+    scannerStart.current?.scrollIntoView({ block: "start" });
+  }
+
+  useEffect(() => {
+    if (showScanner) scannerStart.current?.scrollIntoView({ block: "start" });
+  }, [showScanner, scannerItemId]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -324,14 +336,17 @@ function Unlocked({ owner, vaultKey, signal, items, setItems, initialCaseId, ini
       <details className="vault-more-tools"><summary>More vault tools</summary>
         <div className="vault-row vault-controls">
       <button className="soft-button" disabled={!online} onClick={() => setShowReport(!showReport)}>{showReport ? "Close dossier" : "Prepare dossier with local evidence"}</button>
-      <button className="soft-button" disabled={!online} onClick={() => setShowScanner(!showScanner)}>{showScanner ? "Close face-image scanner" : "Screen a vault face image"}</button>
+      <button className="soft-button" disabled={!online} onClick={() => showScanner ? setShowScanner(false) : openPhotoCheck()}>{showScanner ? "Close photo check" : "Check a saved photo"}</button>
       <button className="soft-button" onClick={() => setShowDraft(!showDraft)}>{showDraft ? "Close recovery draft" : "Open recovery draft"}</button>
         </div>
       </details>
     </section>
     {showDraft && <RecoveryDraft owner={owner} vaultKey={vaultKey} signal={signal} cases={cases} />}
     {online && (showScanner || showReport) && <Suspense fallback={<p role="status">Loading workspace…</p>}>
-    {showScanner && <AdvancedWorkspace mode="image" vault={{ items, owner, vaultKey, signal }} />}
+    {showScanner && <div ref={scannerStart} className="vault-photo-check">
+      <AdvancedWorkspace key={scannerItemId || "saved-photo"} mode="image"
+        vault={{ items, owner, vaultKey, signal, initialItemId: scannerItemId, onClose: () => setShowScanner(false) }} />
+    </div>}
     {showReport && <ReportingWorkspace vaultSignal={signal} onClose={() => setShowReport(false)} local={items.map((item) => ({
       id: item.entry.id, caseId: item.details.caseId, title: item.details.title, mime: item.details.mime,
       hash: item.details.hash, capturedAt: item.details.capturedAt, size: item.details.size,
@@ -386,14 +401,15 @@ function Unlocked({ owner, vaultKey, signal, items, setItems, initialCaseId, ini
         </li>)}</ul>
       </section>
       {item && <EvidenceDetail key={item.entry.id} item={item} owner={owner} vaultKey={vaultKey} signal={signal}
-        cases={cases} setItems={setItems} caseError={caseError} reloadCases={loadCases} />}
+        cases={cases} setItems={setItems} caseError={caseError} reloadCases={loadCases}
+        onCheckPhoto={online ? () => openPhotoCheck(item.entry.id) : undefined} />}
     </div>
   </>;
 }
 
 function EvidenceDetail({
-  item, owner, vaultKey, signal, cases, setItems, caseError, reloadCases,
-}: VaultContext & { item: VaultItem; cases: CaseChoice[]; setItems: ItemSetter; caseError: boolean; reloadCases: () => void }) {
+  item, owner, vaultKey, signal, cases, setItems, caseError, reloadCases, onCheckPhoto,
+}: VaultContext & { item: VaultItem; cases: CaseChoice[]; setItems: ItemSetter; caseError: boolean; reloadCases: () => void; onCheckPhoto?: () => void }) {
   const { details } = item;
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -583,7 +599,10 @@ function EvidenceDetail({
       <div className="vault-row">
         <button className="soft-button" disabled={busy} onClick={() => setEditing(!editing)}>{editing ? "Cancel editing" : "Edit details and links"}</button>
         <button className="soft-button" disabled={busy} onClick={verify}>Verify integrity</button>
-        {details.mime.startsWith("image/") && <button className="button" disabled={busy} onClick={preview}>Open SafeShare</button>}
+        {details.mime.startsWith("image/") && <>
+          {onCheckPhoto && <button className="button" disabled={busy} onClick={onCheckPhoto}>Check this photo</button>}
+          <button className="soft-button" disabled={busy} onClick={preview}>Open SafeShare</button>
+        </>}
         {details.mime === "text/plain" && <button className="soft-button" disabled={busy}
           onClick={() => previewText === null ? preview() : setPreviewText(null)}>{previewText === null ? "Preview text" : "Hide text"}</button>}
         <button className="soft-button" disabled={busy} onClick={() => setConfirm("original")}>Export original</button>

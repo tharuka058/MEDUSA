@@ -125,12 +125,13 @@ test("reads Sinhala and Tamil text with the self-hosted language data", async ({
     return canvas.toDataURL("image/png").split(",")[1];
   });
   await withVaultImage(page, png, async () => {
+    await page.getByText("Help me find private details (optional)", { exact: true }).click();
     const panel = page.locator("section.safeshare-suggest");
     await panel.getByRole("checkbox", { name: "English" }).uncheck();
     await panel.getByRole("checkbox", { name: "Sinhala" }).check();
     await panel.getByRole("checkbox", { name: "Tamil" }).check();
     await panel.getByLabel("Names to look for (optional)").fill("නිමාලි, கவிதா");
-    await panel.getByRole("button", { name: "Find suggestions" }).click();
+    await panel.getByRole("button", { name: "Find private details" }).click();
     await expect(panel.getByText("Suggestions found:")).toBeVisible({ timeout: 120_000 });
     const names = panel.locator(".safeshare-suggestions li").filter({ hasText: "Name" });
     await expect(names.filter({ hasText: "නිමාලි" })).toHaveCount(1);
@@ -145,10 +146,11 @@ test("suggests redactions on the device and applies only the ones the user confi
 
     const requests: { url: string; method: string }[] = [];
     page.on("request", (request) => requests.push({ url: request.url(), method: request.method() }));
+    await page.getByText("Help me find private details (optional)", { exact: true }).click();
     const panel = page.locator("section.safeshare-suggest");
     await expect(panel.getByRole("checkbox", { name: "English" })).toBeChecked();
     await panel.getByLabel("Names to look for (optional)").fill("Nimali Perera");
-    await panel.getByRole("button", { name: "Find suggestions" }).click();
+    await panel.getByRole("button", { name: "Find private details" }).click();
     await expect(panel.getByText("Suggestions found:")).toBeVisible({ timeout: 120_000 });
 
     // Recognition ran in the browser: only MEDUSA's own OCR files were fetched and nothing was posted.
@@ -162,7 +164,7 @@ test("suggests redactions on the device and applies only the ones the user confi
     await expect(item("Phone number", /077 123 4567/)).toHaveCount(1);
     await expect(item("Email address", /fictional\.person@example\.org/)).toHaveCount(1);
     // OCR may drop the underscore; the suggestion must still cover the whole handle (checked after export).
-    await expect(item("Social media handle", /@fictional/)).toHaveCount(1);
+    await expect(item("Account username", /@fictional/)).toHaveCount(1);
     await expect(item("Name", /Kasun Fernando/)).toHaveCount(1);
 
     for (const theme of ["light", "dark"]) {
@@ -178,18 +180,18 @@ test("suggests redactions on the device and applies only the ones the user confi
     }
 
     // Nothing is applied until the user selects suggestions and confirms.
-    await expect(page.getByRole("button", { name: "Undo redaction" })).toBeDisabled();
-    await expect(panel.getByRole("button", { name: /Apply selected/ })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Undo last cover" })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: /Cover selected details/ })).toBeDisabled();
     await item("Phone number", /077/).getByRole("checkbox").check();
     await item("Email address", /example/).getByRole("checkbox").check();
-    await item("Social media handle", /@fictional/).getByRole("checkbox").check();
-    await panel.getByRole("button", { name: "Apply selected (3)" }).click();
+    await item("Account username", /@fictional/).getByRole("checkbox").check();
+    await panel.getByRole("button", { name: "Cover selected details (3)" }).click();
     await expect(item("Phone number", /077/)).toHaveCount(0);
     await expect(item("Name", /Kasun/)).toHaveCount(1);
-    await expect(page.getByRole("button", { name: "Undo redaction" })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Undo last cover" })).toBeEnabled();
 
     const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Export sanitized PNG" }).click();
+    await page.getByRole("button", { name: "Download photo copy" }).click();
     const exported = (await readFile(await (await download).path())).toString("base64");
     const [name, phone, email, handle] = image.boxes;
     // Confirmed suggestions are solid black over the identifier.
@@ -200,13 +202,13 @@ test("suggests redactions on the device and applies only the ones the user confi
     expect((await range(page, exported, name)).max).toBe(255);
     expect(await colouredPixels(page, exported)).toBe(0);
     // The on-screen preview does show the pending outlines.
-    expect(await page.getByLabel("Redaction canvas").evaluate((canvas: HTMLCanvasElement) => {
+    expect(await page.getByLabel("Photo copy to cover details").evaluate((canvas: HTMLCanvasElement) => {
       const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
       for (let index = 0; index < data.length; index += 4) if (data[index] - data[index + 1] > 80) return true;
       return false;
     })).toBe(true);
 
-    await panel.getByRole("button", { name: "Dismiss suggestions" }).click();
+    await panel.getByRole("button", { name: "Clear suggestions" }).click();
     await expect(items).toHaveCount(0);
   });
 });

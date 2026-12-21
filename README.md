@@ -81,7 +81,7 @@ On Windows, install and start Docker Desktop with Linux containers, then double-
 
 The launcher creates `.env` with random local credentials on the first run, preserves existing configuration, starts the database and migrations, builds the app, and opens http://localhost:5173. Python and Node are supplied by Docker. First startup requires internet access and can take several minutes.
 
-To also download and checksum-verify the optional Deepfake Scan model (approximately 51 MB):
+To also download and checksum-verify the optional photo-check model (approximately 51 MB):
 
 ```powershell
 .\medusa.cmd start -WithImageModel
@@ -106,7 +106,7 @@ cd "C:\path\to\MEDUSA"
 
 Keep your `.env`: an initialized database needs its original credentials. The launcher preserves existing configuration and refuses to generate replacement credentials if it finds an existing MEDUSA database volume. Existing placeholder credentials are not automatically replaced. Local vault files remain in the browser's storage, separately from Docker's database volume. No OpenAI key is needed for the local text rules or image scanner.
 
-After startup, register an account, create a case and incident, and open **Deepfake Scan**. Select the case, choose a PNG/JPEG face crop, approve processing, then click **Analyze**. Review the result and optionally save your decision to the incident.
+After startup, register an account and open **Check a photo**. Choose a PNG/JPEG face crop, choose or create a situation, give permission, then click **Check photo**. Review the result and optionally keep a record with an existing or new incident.
 
 ### Startup troubleshooting
 
@@ -149,6 +149,10 @@ Install the AI package for host-side development with `python -m pip install -e 
 Open **Connect incidents** to choose a situation, review or add incidents, connect two events, review saved or suggested connections, and see safety suggestions. If there are fewer than two recorded events, add an incident in the review step or continue to safety and support. The review screen offers a readable timeline, an optional graph, and optional account details such as an observed username. **Safety alerts** opens neutral in-app suggestions. Try the [fictional walkthrough and evaluation](docs/phase-4-demo.md).
 
 Open **Prepare a report** to choose a situation and report type, select incidents, optionally include evidence references and reviewed findings, add a personal statement, and review before saving a PDF or JSON copy. Saved report selections can be reopened. Custom headings, statements, and original attachments stay on the device and must be added again when reopening a report. Start from the unlocked Evidence Vault if you want to include original files.
+
+Open **Check a fake profile** to record what made you worried, optionally compare two accounts or photos you provide, choose a situation and approve the check. The photo comparison runs on this device; only the comparison result is sent with the observations and text you choose. The check does not visit accounts automatically or identify account owners. Review possible clues, optionally keep selected notes with an incident, or open evidence and support tools.
+
+Open **Check before sharing** to choose a message or a photo. Text checks highlight possible private details, then create an editable copy with the selected details covered. Photo checks show possible hidden information and open SafeShare so you can cover visible names, faces and private details and download a new copy. Text and original images stay on the device. Saving a check summary is optional and sends only counts, never the text or photo. The same workflow is available in Offline tools with no account summary saving.
 
 Forgotten vault passphrases or cleared browser storage can make evidence unrecoverable. SafeShare lets you review and export manually redacted PNG copies. Quick Exit locks the vault and leaves the app. Browser history, downloads, device activity, and network records may remain.
 
@@ -263,17 +267,17 @@ The **Legal Resources** directory links to dated official Sri Lankan and platfor
 
 ## Phase 6 advanced detection experiments
 
-Use **Deepfake Scan** for still PNG or JPEG face crops, **Impersonation Watch** to compare supplied profile observations, and **Conversation patterns** from AI Detection. Each assessment asks for processing approval. You can review and save category decisions to an existing incident. The graph displays these decisions without proposing shared operators or relationships from them.
+Use **Check a photo** for still PNG or JPEG face crops, **Check a fake profile** to compare supplied profile observations, and **Check a conversation** from Check messages. Each assessment asks for processing approval. You can review and save category decisions to an existing incident. The graph displays these decisions without proposing shared operators or relationships from them.
 
-The still-image workflow checks the original and mirrored views and displays **Possible manipulation detected**, **Lower manipulation signal - authenticity unverified**, or **Inconclusive**. Weak or inconsistent outputs are inconclusive. This experimental consistency check cannot certify a file as real or fake, and its threshold has not been calibrated on an independent face benchmark. Review the source and context before relying on any result.
+The still-image workflow checks the original and mirrored views and displays **This photo may have been changed**, **Few signs of editing found**, or **We couldn't tell**. Weak or inconsistent outputs are inconclusive. This experimental consistency check cannot certify a file as real or fake, and its threshold has not been calibrated on an independent face benchmark. Review the source and context before relying on any result.
 
-The optional image model is a CPU experiment. Run `.\medusa.cmd start -WithImageModel` to install it automatically, or place both `deepfake_hybrid_final.onnx` and `deepfake_hybrid_final.onnx.data` from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored `.model-cache` directory, then run Docker Compose. Both files must match the checksums in `ai-engine/medusa_ai/image_screening.py`. The backend verifies them before inference. The scanner reports unavailable if weights are absent and never substitutes simulated findings. Inputs must be still PNG/JPEG face crops, at least 64 pixels per side, no more than 12 megapixels and 5 MiB. Use the unlocked vault's **Screen a vault face image** action to select a linked original. The transfer includes the selected file's embedded metadata.
+The optional image model is a CPU experiment. Run `.\medusa.cmd start -WithImageModel` to install it automatically, or place both `deepfake_hybrid_final.onnx` and `deepfake_hybrid_final.onnx.data` from the pinned [model release](https://huggingface.co/nihal4/Deep_Fake_Hybrid_Model/tree/2a766f25def3f394fc6c7a4ebe638ee99b7472ff) in the Git-ignored `.model-cache` directory, then run Docker Compose. Both files must match the checksums in `ai-engine/medusa_ai/image_screening.py`. The backend verifies them before inference. The scanner reports unavailable if weights are absent and offers a retry after installation. Inputs must be still PNG/JPEG face crops, at least 64 pixels per side, no more than 12 megapixels and 5 MiB. **Check a photo** lets you choose and preview the image locally, select or create a situation, explicitly approve the server transfer, and review the experimental result. The image is cleared from the check after processing. You can optionally save reviewed findings to an existing or newly recorded incident. Choose a saved photo in the unlocked Evidence Vault and select **Check this photo**, or open **Check a saved photo** from More vault tools. A photo can be checked even if it has not been linked to a situation yet. The transfer includes the selected file's embedded metadata.
 
 See docs/ai-engine-design.md for model selection, evaluation commands and limitations. Video, audio, biometric identity matching and production forensic conclusions are outside this experiment.
 
 ## Phase 7 prevention tools
 
-- **Identity Firewall** inspects text and PNG or JPEG metadata locally. Dismiss possible false positives and open the current image in SafeShare. An optional save stores only counts by category.
+- **Check before sharing** inspects text and hidden image details locally. Choose what to hide in a text copy, or draw directly on a photo copy and use the optional movable cover or text suggestions. Download the reviewed copy. An optional save stores only counts by category.
 - **Privacy Audit** opens the Privacy and Stalking Auditor. Record your own observations and completed actions across eleven areas, with links to official platform instructions.
 - **Learning Hub** offers eleven Academy lessons with fictional scenarios, two scored questions per lesson, and a completion badge. Sinhala and Tamil lesson content is marked for native-speaker review.
 - **Exposure Response** tracks URLs and reporting or removal status you enter, with optional same-case evidence references. Start a private-disclosure draft in the existing reporting workspace and choose what to include before sharing.

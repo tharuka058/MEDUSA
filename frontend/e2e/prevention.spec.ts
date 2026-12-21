@@ -49,11 +49,18 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     await page.goto("/app/module/identity-shield");
     const body: string[] = [];
     page.on("request", (request) => { if (request.postData()) body.push(request.postData()!); });
-    await page.getByLabel("Text or profile description").fill("fictional@example.org and @fictional_profile");
-    await page.getByRole("button", { name: "Inspect text locally" }).click();
+    await page.getByRole("button", { name: "Check text", exact: true }).click();
+    await page.getByLabel("Paste what you plan to share").fill("fictional@example.org and @fictional_profile");
+    await page.getByRole("button", { name: "Check text", exact: true }).click();
     await expect(page.locator("mark")).toHaveCount(2);
-    await page.getByRole("listitem").filter({ hasText: "Social media identifier" }).getByRole("button", { name: "Dismiss match" }).click();
+    await page.getByRole("listitem").filter({ hasText: "Account username or link" }).getByRole("checkbox").uncheck();
     await expect(page.locator("mark")).toHaveCount(1);
+    await page.getByRole("button", { name: "Make a text copy" }).click();
+    await expect(page.getByLabel("Your text copy")).toHaveValue("[hidden] and @fictional_profile");
+    const [textDownload] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download text copy" }).click()]);
+    expect(await readFile(await textDownload.path(), "utf8")).toBe("[hidden] and @fictional_profile");
+    await page.getByRole("button", { name: "Check a photo too" }).click();
+    await expect(page.getByLabel("Your text copy")).toHaveCount(0);
     const original = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = 16; canvas.height = 16;
@@ -63,30 +70,38 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
       return canvas.toDataURL("image/png").split(",")[1];
     });
     const tagged = addFictionalMetadata(Buffer.from(original, "base64"));
-    await page.getByLabel("Image to inspect").setInputFiles({ name: "fictional.png", mimeType: "image/png", buffer: tagged });
-    await expect(page.getByText(/PNG text metadata may contain/)).toBeVisible();
-    await page.getByRole("button", { name: "Open image in SafeShare" }).click();
-    await page.getByText("Precise redaction (optional)", { exact: true }).click();
-    await page.getByLabel("X (px)", { exact: true }).fill("0");
-    await page.getByLabel("Y (px)", { exact: true }).fill("0");
-    await page.getByLabel("Width (px)", { exact: true }).fill("5");
-    await page.getByLabel("Height (px)", { exact: true }).fill("5");
-    await page.getByRole("button", { name: "Add redaction" }).click();
-    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export sanitized PNG" }).click()]);
+    await page.getByLabel("Choose a photo from your device").setInputFiles({ name: "fictional.png", mimeType: "image/png", buffer: tagged });
+    await expect(page.getByAltText("Selected photo preview")).toBeVisible();
+    await page.getByRole("button", { name: "Check photo", exact: true }).click();
+    await expect(page.getByText(/hidden notes that may include private details/)).toBeVisible();
+    await page.getByRole("button", { name: "Make a photo copy" }).click();
+    const photoCopy = page.getByLabel("Photo copy to cover details");
+    await photoCopy.scrollIntoViewIfNeeded();
+    const bounds = await photoCopy.boundingBox();
+    expect(bounds).not.toBeNull();
+    await page.mouse.move(bounds!.x + bounds!.width * 0.05, bounds!.y + bounds!.height * 0.05);
+    await page.mouse.down();
+    await page.mouse.move(bounds!.x + bounds!.width * 0.35, bounds!.y + bounds!.height * 0.35);
+    await page.mouse.up();
+    await expect(page.getByRole("button", { name: "Undo last cover" })).toBeEnabled();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download photo copy" }).click()]);
     const copy = await readFile(await download.path());
     expect(copy.subarray(1, 4).toString()).toBe("PNG");
     expect(copy.includes("Fictional private note")).toBe(false);
-    await page.getByRole("checkbox", { name: "Save category counts only to my account" }).check();
+    await page.getByText("Save a check summary (optional)", { exact: true }).click();
+    await page.getByRole("checkbox", { name: "I want to save this summary to my account." }).check();
     const [summary] = await Promise.all([
       page.waitForRequest((request) => request.url().endsWith("/prevention/assessment") && request.method() === "PATCH"),
-      page.getByRole("button", { name: "Save assessment summary" }).click(),
+      page.getByRole("button", { name: "Save summary" }).click(),
     ]);
     expect(summary.postDataJSON()).toEqual({ counts: { email: 1, metadata: 1 }, approved: true });
-    await expect(page.getByText("Category counts saved.")).toBeVisible();
+    await expect(page.getByText("Your check summary is saved.")).toBeVisible();
     expect(body.join(" ")).not.toContain("fictional@example.org");
     expect(body.join(" ")).not.toContain(tagged.toString("base64"));
     await page.evaluate(() => window.dispatchEvent(new Event("medusa-lock-vault")));
-    await expect(page.getByLabel("Text or profile description")).toHaveValue("");
+    await expect(page.getByRole("heading", { name: "What are you sharing?" })).toBeVisible();
+    await expect(page.getByLabel("Your text copy")).toHaveCount(0);
+    await expect(page.getByAltText("Selected photo preview")).toHaveCount(0);
     await expect(page.getByRole("region", { name: "SafeShare" })).toHaveCount(0);
 
     await page.getByRole("link", { name: "Privacy checklist", exact: true }).click();
@@ -134,4 +149,31 @@ test("keeps content local, saves audit and lessons, and prepares a manual takedo
     });
     expect(deleted.status()).toBe(204);
   }
+});
+
+
+test("checks text privately in the offline tools and creates an editable copy", async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/offline");
+  await page.getByRole("button", { name: "Check before sharing", exact: true }).click();
+  await page.getByRole("button", { name: "Check text", exact: true }).click();
+  const requests: string[] = [];
+  page.on("request", (request) => { if (request.method() !== "GET") requests.push(request.url()); });
+  await context.setOffline(true);
+  try {
+    await page.getByLabel("Paste what you plan to share").fill("My email is test@example.org");
+    await page.getByRole("button", { name: "Check text", exact: true }).click();
+    await expect(page.locator("mark")).toHaveText("test@example.org");
+    await page.getByRole("button", { name: "Make a text copy" }).click();
+    await expect(page.getByLabel("Your text copy")).toHaveValue("My email is [hidden]");
+    await page.getByLabel("Your text copy").fill("Contact me privately.");
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download text copy" }).click()]);
+    expect(await readFile(await download.path(), "utf8")).toBe("Contact me privately.");
+    await expect(page.getByText("Save a check summary (optional)")).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(requests).toEqual([]);
+    await page.getByRole("button", { name: "Finish and clear" }).click();
+    await expect(page.getByRole("heading", { name: "What are you sharing?" })).toBeVisible();
+    await expect(page.getByLabel("Your text copy")).toHaveCount(0);
+  } finally { await context.setOffline(false); }
 });

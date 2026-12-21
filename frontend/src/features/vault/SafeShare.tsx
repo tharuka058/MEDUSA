@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { checkDimensions, download } from "./files";
 import { ConfirmDialog } from "../shared/ConfirmDialog";
 import { ocrLanguages, recognizeLines, type OcrLanguage } from "./ocr";
@@ -8,7 +8,7 @@ type Point = { x: number; y: number };
 type Region = { left: number; top: number; right: number; bottom: number };
 
 const kindLabels: Record<SuggestionKind, string> = {
-  phone: "Phone number", email: "Email address", handle: "Social media handle", link: "Profile link", name: "Name",
+  phone: "Phone number", email: "Email address", handle: "Account username", link: "Profile link", name: "Name",
 };
 
 function defaultOcrLanguages(): OcrLanguage[] {
@@ -79,10 +79,10 @@ function SuggestionPanel({ image, dimensions, signal, disabled, suggestions, set
   }
 
   return <section className="safeshare-suggest" aria-labelledby="safeshare-suggest-title">
-    <h3 id="safeshare-suggest-title">Suggested redactions</h3>
-    <p>MEDUSA can look for phone numbers, email addresses, handles, profile links and names in this image. Text recognition runs in this browser and the image is not uploaded. The first use downloads recognition files from MEDUSA.</p>
+    <h3 id="safeshare-suggest-title">Find private details</h3>
+    <p>MEDUSA can help find phone numbers, emails, account names and names written in your photo. The photo stays on your device. The first check may need an internet connection.</p>
     <fieldset className="safeshare-languages" disabled={state === "running"}>
-      <legend>Text in the image</legend>
+      <legend>Languages in the photo</legend>
       {ocrLanguages.map((language) => <label key={language.code}><input type="checkbox" checked={languages.includes(language.code)}
         onChange={(event) => setLanguages((current) => event.target.checked
           ? [...current, language.code] : current.filter((code) => code !== language.code))} />{language.label}</label>)}
@@ -91,12 +91,12 @@ function SuggestionPanel({ image, dimensions, signal, disabled, suggestions, set
       disabled={state === "running"} autoComplete="off" spellCheck={false} /></label>
     <p className="safeshare-hint">Separate names with commas. They are used only on this device and are not saved.</p>
     <button className="soft-button" disabled={disabled || state === "running" || !languages.length || !dimensions.width}
-      onClick={() => void find()}>{state === "running" ? "Reading text…" : "Find suggestions"}</button>
-    {state === "running" && <p role="status"><span>Reading text on this device…</span> <span>{Math.round(progress * 100)}%</span></p>}
-    {state === "error" && <p role="alert">Text recognition could not run. Check your connection for the first use, or redact manually.</p>}
-    {state === "done" && !suggestions.length && <p role="status">No suggestions found. Check the image and redact manually where needed.</p>}
+      onClick={() => void find()}>{state === "running" ? "Reading text…" : "Find private details"}</button>
+    {state === "running" && <p role="status"><span>Looking for private details…</span> <span>{Math.round(progress * 100)}%</span></p>}
+    {state === "error" && <p role="alert">We couldn't check the words in this photo. Try again when you are connected, or cover private details yourself.</p>}
+    {state === "done" && !suggestions.length && <p role="status">We found no obvious private details. Look at the photo yourself and cover anything you want to keep private.</p>}
     {!!suggestions.length && <>
-      <p role="status"><span>Suggestions found:</span> <strong>{suggestions.length}</strong>. <span>Nothing is redacted until you select suggestions and apply them.</span></p>
+      <p role="status"><span>Suggestions found:</span> <strong>{suggestions.length}</strong>. <span>Choose the details you want to cover.</span></p>
       <ul className="safeshare-suggestions">
         {suggestions.map((item) => <li key={item.id} className={focus === item.id ? "is-focused" : ""}
           onMouseEnter={() => setFocus(item.id)} onMouseLeave={() => setFocus("")}>
@@ -110,11 +110,11 @@ function SuggestionPanel({ image, dimensions, signal, disabled, suggestions, set
       </ul>
       <div className="vault-row">
         <button className="button" disabled={!selected.size || disabled} onClick={apply}>
-<span>Apply selected</span>{!!selected.size && <span> ({selected.size})</span>}</button>
-        <button className="soft-button" onClick={() => { setSuggestions([]); setSelected(new Set()); setState("idle"); }}>Dismiss suggestions</button>
+<span>Cover selected details</span>{!!selected.size && <span> ({selected.size})</span>}</button>
+        <button className="soft-button" onClick={() => { setSuggestions([]); setSelected(new Set()); setState("idle"); }}>Clear suggestions</button>
       </div>
     </>}
-    <p className="safeshare-hint">Suggestions can miss text or mark the wrong area. Always check the sanitized preview and add manual redactions where needed.</p>
+    <p className="safeshare-hint">MEDUSA may miss something. Look at your copy and cover anything else you want hidden.</p>
   </section>;
 }
 
@@ -141,6 +141,7 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [regions, setRegions] = useState<Region[]>([]);
   const [draft, setDraft] = useState<Region | null>(null);
+  const [cover, setCover] = useState<Region | null>(null);
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
   const [confirmUnmasked, setConfirmUnmasked] = useState(false);
@@ -159,7 +160,7 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
       }
       bitmap.current = decoded;
       setDimensions({ width: decoded.width, height: decoded.height });
-    }).catch(() => { if (active && !signal.aborted) setError("Unable to decode this image."); });
+    }).catch(() => { if (active && !signal.aborted) setError("We couldn't open this photo."); });
     return () => { active = false; bitmap.current?.close(); bitmap.current = null; };
   }, [original, signal]);
 
@@ -200,7 +201,8 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
 
   useLayoutEffect(() => {
     if (before.current) draw(before.current, []);
-    if (after.current) draw(after.current, draft ? [...regions, draft] : regions,
+    const pending = cover ?? draft;
+    if (after.current) draw(after.current, pending ? [...regions, pending] : regions,
       suggestions.map((item) => ({ box: item.box, active: item.id === focus })));
   });
 
@@ -217,18 +219,41 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
       top: Math.min(origin.y, end.y), bottom: Math.max(origin.y, end.y) };
   }
 
-  function addCoordinates(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const left = Number(data.get("x"));
-    const top = Number(data.get("y"));
-    const right = Math.min(dimensions.width, left + Number(data.get("width")));
-    const bottom = Math.min(dimensions.height, top + Number(data.get("height")));
-    if (right > left && bottom > top) setRegions((current) => [...current, { left, top, right, bottom }]);
+  function placeCover() {
+    const width = Math.max(1, Math.round(dimensions.width / 3));
+    const height = Math.max(1, Math.round(dimensions.height / 3));
+    const left = Math.floor((dimensions.width - width) / 2);
+    const top = Math.floor((dimensions.height - height) / 2);
+    setCover({ left, top, right: left + width, bottom: top + height });
+  }
+
+  const horizontalStep = Math.max(1, Math.round(dimensions.width / 10));
+  const verticalStep = Math.max(1, Math.round(dimensions.height / 10));
+
+  function moveCover(x: number, y: number) {
+    setCover((current) => {
+      if (!current) return null;
+      const width = current.right - current.left;
+      const height = current.bottom - current.top;
+      const left = Math.max(0, Math.min(dimensions.width - width, current.left + x));
+      const top = Math.max(0, Math.min(dimensions.height - height, current.top + y));
+      return { left, top, right: left + width, bottom: top + height };
+    });
+  }
+
+  function resizeCover(x: number, y: number) {
+    setCover((current) => {
+      if (!current) return null;
+      const width = Math.max(1, Math.min(dimensions.width, current.right - current.left + x));
+      const height = Math.max(1, Math.min(dimensions.height, current.bottom - current.top + y));
+      const left = Math.max(0, Math.min(dimensions.width - width, Math.floor((current.left + current.right - width) / 2)));
+      const top = Math.max(0, Math.min(dimensions.height - height, Math.floor((current.top + current.bottom - height) / 2)));
+      return { left, top, right: left + width, bottom: top + height };
+    });
   }
 
   async function exportCopy() {
-    if (!after.current || !bitmap.current || signal.aborted || draft) return;
+    if (!after.current || !bitmap.current || signal.aborted || draft || cover) return;
     const canvas = after.current;
     setExporting(true);
     setError("");
@@ -241,21 +266,21 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
       signal.throwIfAborted();
       download(sanitized, "safeshare.png");
     } catch {
-      if (!signal.aborted) setError("Unable to export the sanitized copy.");
+      if (!signal.aborted) setError("We couldn't download the photo copy. Please try again.");
     } finally {
       if (!signal.aborted) setExporting(false);
     }
   }
 
   return <section className="panel phase-panel safeshare" aria-label="SafeShare">
-    <div className="vault-row"><h2>SafeShare</h2><button className="soft-button" onClick={onClose}>Close SafeShare</button></div>
-    <p>Draw over names, faces or private details on the sanitized preview. The original stays unchanged. Review the copy before exporting.</p>
-    {!!suggestions.length && <p className="safeshare-hint">Dashed outlines are suggestions. They are not part of the export until you apply them.</p>}
+    <div className="vault-row"><h2>Cover private details</h2><button className="soft-button" onClick={onClose}>Close photo editor</button></div>
+    <p>On the picture labelled Your copy, drag across anything you want to hide, such as a face or name. You can also place a cover using buttons.</p>
+    {!!suggestions.length && <p className="safeshare-hint">The outlines show suggested areas. Select the details you want to cover.</p>}
     <div className="safeshare-previews">
-      <figure><figcaption>Original preview</figcaption><canvas ref={before} aria-label="Original image preview" /></figure>
-      <figure><figcaption>Sanitized preview</figcaption><canvas ref={after} aria-label="Redaction canvas"
+      <figure><figcaption>Original photo</figcaption><canvas ref={before} aria-label="Original image preview" /></figure>
+      <figure><figcaption>Your copy</figcaption><canvas ref={after} className="safeshare-editable" aria-label="Photo copy to cover details"
         onPointerDown={(event) => {
-          if (!dimensions.width || !event.isPrimary || event.button !== 0 || exporting) return;
+          if (!dimensions.width || !event.isPrimary || event.button !== 0 || exporting || cover) return;
           start.current = point(event);
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
@@ -270,24 +295,38 @@ export function SafeShare({ original, signal, onClose }: { original: Blob; signa
         onPointerCancel={() => { start.current = null; setDraft(null); }}
         onLostPointerCapture={() => { start.current = null; setDraft(null); }} /></figure>
     </div>
-    {!!dimensions.width && <details><summary>Precise redaction (optional)</summary><form className="vault-coordinates" onSubmit={addCoordinates}>
-      <label>X (px)<input name="x" type="number" min={0} max={dimensions.width - 1} required /></label>
-      <label>Y (px)<input name="y" type="number" min={0} max={dimensions.height - 1} required /></label>
-      <label>Width (px)<input name="width" type="number" min={1} max={dimensions.width} required /></label>
-      <label>Height (px)<input name="height" type="number" min={1} max={dimensions.height} required /></label>
-      <button className="soft-button" disabled={exporting}>Add redaction</button>
-    </form></details>}
-    {!!dimensions.width && <SuggestionPanel image={() => bitmap.current} dimensions={dimensions} signal={signal}
-      disabled={exporting} suggestions={suggestions} setSuggestions={setSuggestions} focus={focus} setFocus={setFocus}
-      onApply={(boxes) => setRegions((items) => [...items, ...boxes])} />}
+    {!!dimensions.width && <div className="safeshare-cover-controls">
+      {!cover ? <button className="soft-button" disabled={exporting || !!draft} onClick={placeCover}>Place a cover instead</button> : <>
+        <p>Move the black cover to the part you want to hide. Make it wider or taller if needed. Then keep it or cancel.</p>
+        <div className="safeshare-cover-buttons" role="group" aria-label="Move cover">
+          <button className="soft-button" onClick={() => moveCover(-horizontalStep, 0)}>Move left</button>
+          <button className="soft-button" onClick={() => moveCover(horizontalStep, 0)}>Move right</button>
+          <button className="soft-button" onClick={() => moveCover(0, -verticalStep)}>Move up</button>
+          <button className="soft-button" onClick={() => moveCover(0, verticalStep)}>Move down</button>
+        </div>
+        <div className="safeshare-cover-buttons" role="group" aria-label="Resize cover">
+          <button className="soft-button" onClick={() => resizeCover(-horizontalStep, 0)}>Narrower</button>
+          <button className="soft-button" onClick={() => resizeCover(horizontalStep, 0)}>Wider</button>
+          <button className="soft-button" onClick={() => resizeCover(0, -verticalStep)}>Shorter</button>
+          <button className="soft-button" onClick={() => resizeCover(0, verticalStep)}>Taller</button>
+        </div>
+        <div className="vault-row">
+          <button className="button" onClick={() => { setRegions((items) => [...items, cover]); setCover(null); }}>Keep this cover</button>
+          <button className="soft-button" onClick={() => setCover(null)}>Cancel cover</button>
+        </div>
+      </>}
+    </div>}
+    {!!dimensions.width && <details><summary>Help me find private details (optional)</summary><SuggestionPanel image={() => bitmap.current} dimensions={dimensions} signal={signal}
+      disabled={exporting || !!cover} suggestions={suggestions} setSuggestions={setSuggestions} focus={focus} setFocus={setFocus}
+      onApply={(boxes) => setRegions((items) => [...items, ...boxes])} /></details>}
     {error && <p role="alert">{error}</p>}
     {!dimensions.width && !error && <p role="status">Opening image…</p>}
     {dimensions.width > 0 && <p role="status">{regions.length ? <><span>Covered areas:</span> {regions.length}</> : "No areas are covered yet. Visible information remains in the image."}</p>}
-    <p>Export creates a PNG copy with embedded metadata removed. Review the image yourself before sharing it.</p>
+    <p>Your downloaded copy leaves out hidden information from the original photo. Check the visible details before sharing.</p>
     <div className="vault-row">
-      <button className="soft-button" disabled={!regions.length || exporting} onClick={() => setRegions((items) => items.slice(0, -1))}>Undo redaction</button>
-      <button className="button" disabled={!dimensions.width || exporting || !!draft} onClick={() => { if (regions.length === 0) setConfirmUnmasked(true); else void exportCopy(); }}>Export sanitized PNG</button>
+      <button className="soft-button" disabled={!regions.length || exporting || !!cover} onClick={() => setRegions((items) => items.slice(0, -1))}>Undo last cover</button>
+      <button className="button" disabled={!dimensions.width || exporting || !!draft || !!cover} onClick={() => { if (regions.length === 0) setConfirmUnmasked(true); else void exportCopy(); }}>Download photo copy</button>
     </div>
-    {confirmUnmasked && <ConfirmDialog title="Export without covering anything?" description="Embedded image metadata will be removed, but names, faces and other visible details will remain in the image." confirmLabel="Export copy" danger={false} onCancel={() => setConfirmUnmasked(false)} onConfirm={() => { setConfirmUnmasked(false); void exportCopy(); }} />}
+    {confirmUnmasked && <ConfirmDialog title="Download without covering anything?" description="The copy leaves out hidden information. Any names, faces and other visible details will still appear." confirmLabel="Download copy" danger={false} onCancel={() => setConfirmUnmasked(false)} onConfirm={() => { setConfirmUnmasked(false); void exportCopy(); }} />}
   </section>;
 }
