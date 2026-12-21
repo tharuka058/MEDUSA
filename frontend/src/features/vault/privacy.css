@@ -55,3 +55,26 @@
 .vault-countdown button {margin-top:6px;min-height:44px}
 .vault-countdown-warning {position:fixed;bottom:5.5rem;left:50%;transform:translateX(-50%);width:min(90vw,26rem);background:var(--color-warning-soft);color:var(--color-warning);border:1px solid currentColor;padding:14px;border-radius:14px;z-index:40;font-weight:700}
 @media(max-width:540px){.vault-countdown{width:100%}}
+
+/* Protection status: plain states, one sentence each */
+.privacy-center .pc-status {display:grid;gap:0;margin:0;width:100%}
+.pc-status>div {display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--color-border)}
+.pc-status dt {font-weight:700}
+.pc-status dd {margin:0;font-weight:700;color:var(--color-primary);text-align:end}
+.pc-status p {grid-column:1/-1;margin:0;color:var(--color-text-secondary);font-size:.95rem}
+.privacy-center .pc-wipe {border:2px solid var(--color-danger)}
+.privacy-center .pc-wipe p {margin:0}
+.privacy-center .pc-wipe .button {min-height:52px;width:100%;max-width:24rem}
+.privacy-center .pc-more {width:100%}
+.privacy-center .pc-more summary {cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--color-primary)}
+
+/* Discreet mode cover shown after switching away from the app */
+.privacy-cover {position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:var(--color-bg);color:var(--color-text)}
+.privacy-cover .button {min-height:52px;min-width:12rem}
+
+/* Trusted Circle: status, sharing summary and masked details */
+.verify-badge.pending {background:var(--color-warning-soft);color:var(--color-warning)}
+.tc-share-summary {display:grid;gap:6px;padding:12px;border:1px solid var(--color-border);border-radius:12px}
+.tc-share-summary p,.tc-share-summary ul {margin:0}
+.tc-share-summary ul {padding-inline-start:1.2rem}
+.tc-masked {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

@@ -10,6 +10,8 @@ import recoveryArtwork from "../../assets/medusa-recovery-support.webp";
 import { readPack, shortDate, unreachable, type LibraryLanguage, type LibraryPack } from "../offline/library";
 import { ReviewNotice, SavedCopyNotice } from "../offline/LibraryPanel";
 import { useConfirm } from "../shared/ConfirmDialog";
+import { useDiscreetMode } from "../vault/PrivacyControls";
+import { VAULT_LOCK_EVENT } from "../vault/privacy";
 
 const send = (method: string, data: unknown) => ({ method, body: JSON.stringify(data) });
 
@@ -195,8 +197,12 @@ async function openChannel(ciphertext: string, passphrase: string) {
   try { return new TextDecoder().decode(bytes); } finally { bytes.fill(0); }
 }
 
+/** Text that looks like a map link, coordinates or a web address, which could reveal where someone is. */
+const revealing = /https?:\/\/|maps\.|\b-?\d{1,2}\.\d{3,},\s*-?\d{1,3}\.\d{3,}\b/i;
+
 export function TrustedCircle() {
   const [confirmDialog, ask] = useConfirm();
+  const discreet = useDiscreetMode();
   const [contacts, setContacts] = useState<Contact[] | null>(null);
   const [selected, setSelected] = useState<Contact | null>(null);
   const [alias, setAlias] = useState("");
@@ -216,6 +222,14 @@ export function TrustedCircle() {
       .catch(() => { if (!request.signal.aborted) setError("Trusted Circle could not be loaded."); });
     return () => request.abort();
   }, []);
+  // A revealed contact channel hides itself again after 30 seconds and whenever the vault locks.
+  useEffect(() => {
+    if (!channel) return;
+    const hide = () => setChannel("");
+    const timer = window.setTimeout(hide, 30_000);
+    window.addEventListener(VAULT_LOCK_EVENT, hide);
+    return () => { window.clearTimeout(timer); window.removeEventListener(VAULT_LOCK_EVENT, hide); };
+  }, [channel]);
   const selectedId = selected?.id;
   const markStatus = useCallback((verification_status: VerificationStatus) => {
     if (!selectedId) return;
@@ -247,7 +261,7 @@ export function TrustedCircle() {
   }
   function remove() {
     if (!selected) return;
-    ask({ title: "Remove this trusted contact?", description: "Their saved details and check-in reminders will be removed. MEDUSA will not tell them.",
+    ask({ title: "Remove this trusted contact?", description: "Their saved name, encrypted contact details, verification and check-in reminders will be removed from MEDUSA. MEDUSA will not tell them. Your SOS danger alert contacts are not changed.",
       confirmLabel: "Remove contact", onConfirm: () => void removeConfirmed() });
   }
   async function removeConfirmed() {
@@ -300,22 +314,32 @@ export function TrustedCircle() {
         {!!selected?.contact_channel_ciphertext && <form className="phase-form" onSubmit={reveal}>
           <label>Reveal channel with passphrase<input type="password" name="reveal_password" required autoComplete="off" /></label>
           <button className="soft-button" disabled={busy}>Reveal channel</button>
-          {channel && <p>{channel} <button type="button" className="soft-button" onClick={() => setChannel("")}>Hide</button></p>}
+          {channel && <p><span className="tc-masked" data-user-content>{channel}</span> <button type="button" className="soft-button" onClick={() => setChannel("")}>Hide</button></p>}
         </form>}
         {selected && <button className="soft-button" disabled={busy} onClick={remove}>Remove contact</button>}
       </section>
     </div>
     {selected && <VerificationPanel contactId={selected.id} status={selected.verification_status} onStatus={markStatus} />}
     {selected && <section className="panel phase-panel"><h2>Prepare a support message</h2>
-      <p>The generated message omits contact details, location, case titles, incidents, and evidence. Review any edits you make before sharing.</p>
+      <div className="tc-share-summary">
+        <p><strong>What this message shares</strong></p>
+        <ul><li>A short request to check in with you.</li>
+          {selected.share_scope.case_summary && <li>Only if you choose a case: one line saying you are documenting a concern.</li>}</ul>
+        <p><strong>Never included</strong></p>
+        <ul><li>Case names, incidents, evidence, contact details or your location.</li></ul>
+        <p>MEDUSA does not send it. You copy or download it and share it yourself.</p>
+      </div>
       {selected.share_scope.case_summary && <label>Optional case for limited summary<select value={caseId}
         onChange={(event) => { setCaseId(event.target.value); setMessage(""); setConfirmed(false); }}>
-        <option value="">No case summary</option>{cases.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
+        <option value="">No case summary</option>{cases.map((item, index) => <option key={item.id} value={item.id}>
+          {discreet ? `Case ${index + 1}` : item.title}</option>)}</select></label>}
+      {selected.share_scope.case_summary && discreet && <p>Discreet mode is on, so case names are hidden.</p>}
       <button className="soft-button" onClick={prepare}>Prepare message</button>
       {message && <><label>Message preview<textarea value={message} maxLength={2000}
         onChange={(event) => { setMessage(event.target.value); setConfirmed(false); }} /></label>
         <label className="report-check"><input type="checkbox" checked={confirmed}
           onChange={(event) => setConfirmed(event.target.checked)} />I reviewed the exact text for manual sharing.</label>
+        {revealing.test(message) && <p role="alert">This message contains a link or coordinates. Check that it does not show where you are.</p>}
         <button className="button" disabled={!confirmed} onClick={() => navigator.clipboard.writeText(message)
           .then(() => setStatus("Message copied.")).catch(() => setError("Clipboard unavailable. You can download the message."))}>Copy message</button>
         <button className="soft-button" disabled={!confirmed} onClick={() => download(new Blob([message], { type: "text/plain" }),

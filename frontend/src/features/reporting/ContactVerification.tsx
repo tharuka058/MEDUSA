@@ -17,9 +17,11 @@ type Check = {
 const POLL_MS = 3000;
 const post = (data?: unknown) => ({ method: "POST", ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
 
-export function VerificationBadge({ status }: { status: VerificationStatus }) {
+/** Verified: both people compared the same code. Pending: a check has started. Not verified: anything else. */
+export function VerificationBadge({ status, checking = false }: { status: VerificationStatus; checking?: boolean }) {
   return status === "mutually_verified"
     ? <span className="verify-badge verified">Verified with each other</span>
+    : checking ? <span className="verify-badge pending">Pending</span>
     : <span className="verify-badge">Not verified</span>;
 }
 
@@ -114,7 +116,9 @@ export function VerificationPanel({ contactId, status, onStatus }: {
   const expires = check?.expires_at ? new Date(check.expires_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 
   return <section className="panel phase-panel verify-panel" aria-labelledby="verify-title">
-    <div className="vault-row"><h2 id="verify-title">Verify with each other</h2><VerificationBadge status={status} /></div>
+    <div className="vault-row"><h2 id="verify-title">Verify with each other</h2><VerificationBadge status={status}
+      checking={!!check && check.state !== "none"} /></div>
+    <p>Verified means you both checked the same code, so you know this contact is really the person you think.</p>
     <p>Both of you need MEDUSA. Meet in person or call on a number you already trust. One of you starts a check and reads out the invite code, and the other enters it. Then both screens show a comparison code to check together.</p>
     {!check && !error && <p role="status">Loading verification…</p>}
 

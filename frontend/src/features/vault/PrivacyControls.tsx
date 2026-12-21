@@ -35,6 +35,16 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
     return () => { document.title = title; window.removeEventListener("blur", lockEvidenceViews); };
   }, [preferences.discreet_mode, unavailable, loading]);
 
+  // In discreet mode, switching to another app locks the vault and covers the screen, so nothing shows when the
+  // user (or someone else) comes back to this tab. The cover lifts only when the user chooses to continue.
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    if (!preferences.discreet_mode) { setCovered(false); return; }
+    const hidden = () => { if (document.visibilityState === "hidden") { lockEvidenceViews(); setCovered(true); } };
+    document.addEventListener("visibilitychange", hidden);
+    return () => document.removeEventListener("visibilitychange", hidden);
+  }, [preferences.discreet_mode]);
+
   async function save(value: Partial<Preferences>) {
     const next = await api<Preferences>("/users/me/preferences", { method: "PATCH", body: JSON.stringify(value) });
     setPreferences(next);
@@ -42,7 +52,13 @@ export function PrivacyProvider({ children }: { children: ReactNode }) {
   }
 
   return <Privacy.Provider value={{ preferences, loading, unavailable, retry, save }}>
-    <div className={preferences.discreet_mode ? "discreet-workspace" : undefined}>{children}</div>
+    <div className={preferences.discreet_mode ? "discreet-workspace" : undefined} inert={covered || undefined}
+      aria-hidden={covered || undefined}>{children}</div>
+    {covered && <div className="privacy-cover" role="dialog" aria-modal="true" aria-labelledby="privacy-cover-title">
+      <h2 id="privacy-cover-title">Workspace</h2>
+      <p>The screen was hidden while you were away. Your vault is locked.</p>
+      <button className="button" autoFocus onClick={() => setCovered(false)}>Continue</button>
+    </div>}
   </Privacy.Provider>;
 }
 
@@ -55,9 +71,13 @@ export function useDiscreetMode() {
 export function QuickExit() {
   const { preferences } = useContext(Privacy);
   return <button className="soft-button quick-exit" onClick={() => quickExit(preferences.quick_exit_url)}
-    title="Lock evidence and leave this site. Device and network records may remain.">Quick Exit</button>;
+    title="Lock evidence, clear what is on screen and leave this site. Device and network records may remain.">Quick Exit</button>;
 }
 
+
+function hostOf(url: string) {
+  try { return new URL(url).hostname; } catch { return "Google"; }
+}
 
 const sites = [
   ["Google", "https://www.google.com/"],
@@ -111,10 +131,32 @@ export function PrivacyControls() {
     } catch { setError("Browser storage is unavailable."); }
   }
 
+  const exitName = calc ? "Calculator" : sites.find(([, site]) => site === url)?.[0];
   return <div className="page privacy-center">
     <header><h1>Privacy settings</h1>
-      <p>Quick Exit locks your vault and hides previews. History, downloads and the app icon may remain.</p>
+      <p>Choose how MEDUSA hides your activity on this device.</p>
     </header>
+    <section className="panel phase-panel" aria-labelledby="pc-status-title">
+      <h2 id="pc-status-title">Your protection right now</h2>
+      {loading ? <p role="status">Loading settings…</p> : <dl className="pc-status">
+        <div><dt>Discreet mode</dt><dd>{unavailable ? "Unknown" : preferences.discreet_mode ? "On" : "Off"}</dd>
+          <p>Shows a plain tab title and locks the vault when you switch away.</p></div>
+        <div><dt>Vault auto-lock</dt><dd>{minutes === "1" ? "1 minute" : `${minutes} minutes`}</dd>
+          <p>The vault locks after this much time without activity.</p></div>
+        <div><dt>Quick Exit goes to</dt><dd>{unavailable && !calc ? "Unknown" : exitName ?? <span data-user-content>{hostOf(url)}</span>}</dd>
+          <p>Where MEDUSA takes you when you press Quick Exit.</p></div>
+        <div><dt>Second opinion</dt><dd>{external === null ? "Not checked" : !external.available ? "Unavailable" : external.enabled ? "On" : "Off"}</dd>
+          <p>Whether text you choose can be sent to an outside AI service.</p></div>
+      </dl>}
+      <p>These settings lower the risk of someone seeing your activity. They cannot guarantee it.</p>
+    </section>
+    <section className="panel phase-panel pc-wipe" aria-labelledby="pc-wipe-title">
+      <h2 id="pc-wipe-title">Quick Wipe</h2>
+      <p>Locks the vault, closes open windows, clears unsaved text and photo previews, then leaves MEDUSA straight away.</p>
+      <p>Kept safe: saved evidence, cases, incidents, contacts, emergency contacts, settings and the offline library.</p>
+      <p>Browser history, downloads and other traces on this device may remain.</p>
+      <button className="button danger" onClick={() => quickExit(url)}>Quick Wipe and leave</button>
+    </section>
     <section className="panel phase-panel">
       <h2>Quick Exit</h2>
       {loading ? <p role="status">Loading settings…</p> : unavailable ?
@@ -152,10 +194,12 @@ export function PrivacyControls() {
           title:"Test Quick Exit", description:"This leaves the page now. Unsaved work may be lost.",
           confirmLabel:"Leave now", onConfirm:()=>quickExit(url)
         })}>Test Quick Exit</button>
-        <label className="pc-switch"><span>Sensitive notifications</span>
-          <input type="checkbox" role="switch" disabled={busy} checked={!!preferences.sensitive_notifications_enabled}
-            onChange={e=>void change({sensitive_notifications_enabled:e.target.checked})}/></label>
-        <p>Preference only. This version sends no notifications.</p>
+        <details className="pc-more"><summary>More options</summary>
+          <label className="pc-switch"><span>Sensitive notifications</span>
+            <input type="checkbox" role="switch" disabled={busy} checked={!!preferences.sensitive_notifications_enabled}
+              onChange={e=>void change({sensitive_notifications_enabled:e.target.checked})}/></label>
+          <p>Preference only. This version sends no notifications.</p>
+        </details>
       </>}
       <label>Vault auto-lock in this browser
         <select value={minutes} onChange={e=>local(idleKey,e.target.value)}>
@@ -171,9 +215,6 @@ export function PrivacyControls() {
       <Link className="pc-link" to="/app/module/integrations#sync-heading">Save evidence details</Link>
       <Link className="pc-link" to="/app/vault">Evidence Vault</Link>
       <Link className="pc-link" to="/app/reports">Export a case report</Link>
-      <button className="soft-button" onClick={()=>ask({title:"Clear temporary views",
-        description:"Reload this tab and discard unsaved work. Saved drafts, encrypted evidence, downloads and history remain.",
-        confirmLabel:"Clear and reload", onConfirm:()=>{lockEvidenceViews();location.reload();}})}>Clear temporary views</button>
     </section>
     <AccountControls />
     {dialog}

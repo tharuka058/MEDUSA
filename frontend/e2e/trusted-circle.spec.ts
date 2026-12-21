@@ -96,7 +96,7 @@ test("two people verify each other by comparing codes, and a mismatch clears it"
 
     await ana.page.getByRole("button", { name: "Codes match" }).click();
     await expect(ana.page.getByText("You confirmed. Waiting for the other person to confirm on their device…")).toBeVisible();
-    await expect(ana.page.locator(".verify-panel .verify-badge")).toHaveText("Not verified");
+    await expect(ana.page.locator(".verify-panel .verify-badge")).toHaveText("Pending");
     await ben.page.getByRole("button", { name: "Codes match" }).click();
     for (const who of people) {
       await expect(who.page.getByText("You are now verified with each other.")).toBeVisible({ timeout: 15_000 });
