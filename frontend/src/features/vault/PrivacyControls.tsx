@@ -166,9 +166,9 @@ export function PrivacyControls() {
       {error && <p role="alert">{error}</p>}
     </section>
     <section className="panel phase-panel"><h2>Data and sharing</h2>
-      <Link className="pc-link" to="/app/module/integrations"><span>Additional AI check</span>
+      <Link className="pc-link" to="/app/module/integrations"><span>Get a second opinion</span>
         <strong>{external === null ? "Check status" : !external.available ? "Unavailable" : external.enabled ? "On" : "Off"}</strong></Link>
-      <Link className="pc-link" to="/app/module/integrations#sync-heading">Evidence details sync</Link>
+      <Link className="pc-link" to="/app/module/integrations#sync-heading">Save evidence details</Link>
       <Link className="pc-link" to="/app/vault">Evidence Vault</Link>
       <Link className="pc-link" to="/app/reports">Export a case report</Link>
       <button className="soft-button" onClick={()=>ask({title:"Clear temporary views",
