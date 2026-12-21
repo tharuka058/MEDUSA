@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useOnline } from "./network";
 import { readPack, saveLibrary, shortDate, type LibraryLanguage, type LibraryPack } from "./library";
+import { EmergencyNumbers } from "./EmergencyNumbers";
 
 /** Sinhala and Tamil reference text is a draft until a native speaker reviews it. */
 export function ReviewNotice({ language }: { language: LibraryLanguage }) {
@@ -57,6 +58,7 @@ export function OfflineLibrary({ language, manage }: { language: LibraryLanguage
 
   return <section className="panel phase-panel" aria-labelledby="library-title">
     <h2 id="library-title">Public offline library</h2>
+    <EmergencyNumbers />
     <p>Academy lessons and the legal and reporting directory in English, Sinhala and Tamil, saved in this browser for reading without a connection. It contains no account or case information, and reading it sends nothing.</p>
     <div className="vault-row">
       <button className="button" disabled={!online || busy || !supported} onClick={() => void save()}>
@@ -80,7 +82,8 @@ export function OfflineLibrary({ language, manage }: { language: LibraryLanguage
         <summary>{lesson.title}</summary><p><strong>{lesson.objective}</strong></p><p>{lesson.content}</p><p>{lesson.scenario}</p>
       </details>)}</div>
       <h3>Legal help</h3>
-      <div lang={language}>{pack.resources.map((item) => <details key={item.slug}><summary>{item.name}</summary>
+      {/* Helplines are listed with their numbers above, so only legal and platform guidance is repeated here. */}
+      <div lang={language}>{pack.resources.filter((item) => item.kind !== "support").map((item) => <details key={item.slug}><summary>{item.name}</summary>
         <p>{item.explanation}</p><p>{item.limitations}</p>
         <p><span>Checked</span> <span data-user-content>{shortDate(item.last_verified)}</span></p>
         <a href={item.url} target="_blank" rel="noreferrer">{item.source}</a>

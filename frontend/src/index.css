@@ -4388,6 +4388,82 @@ label:has(> input[type="radio"]) {
   padding: 0;
 }
 
+/* Emergency numbers: short, scannable, one tap to call */
+.emergency-numbers {
+  margin: var(--space-3) 0 var(--space-5);
+  padding: var(--space-4);
+  background: var(--color-danger-soft);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+}
+
+.emergency-numbers h3 {
+  margin-top: 0;
+}
+
+.emergency-numbers ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.emergency-numbers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding-block: var(--space-1);
+  border-bottom: 1px solid var(--border);
+}
+
+.emergency-numbers li:last-child {
+  border-bottom: 0;
+}
+
+.emergency-number-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.emergency-number-links a {
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--space-4);
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+  border: 1px solid var(--color-danger);
+  border-radius: 999px;
+}
+
+.emergency-number-links a:hover {
+  background: var(--color-shell);
+}
+
+.emergency-number-links a,
+.emergency-number-links a:hover {
+  text-decoration: none;
+}
+
+/* Sinhala and Tamil labels can be long: on phones, button text wraps instead of pushing the page sideways */
+@media (max-width: 560px) {
+  .button,
+  .soft-button {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 /* Small phones: keep every top-bar control 44px tall without overflowing */
 @media (max-width: 400px) {
   .topbar-tools {
